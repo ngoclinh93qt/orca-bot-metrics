@@ -2,6 +2,7 @@
 // when, and the workflow the run log actually shows (stages and how often work moved between them).
 // Built from the factory run log and the scanned sessions. Pure functions; numbers and refs only.
 import { botName, total, type Run, type Session } from './collect'
+import { isTask } from './runlog'
 
 /** Pipeline places, left to right. `Human` sits beside them (waiting on a person). */
 export const PLACES = ['Plan', 'Ready', 'Build', 'Review', 'QA', 'Ship', 'Done'] as const
@@ -52,7 +53,7 @@ export function buildCanvas(sessions: Session[], runs: Record<string, Run[]>, pr
   // Tasks: every issue/PR line that moves something, with its whole history.
   const byRef = new Map<string, TaskEvent[]>()
   for (const r of log) {
-    if (!/^(pr|issue)#\d+$/.test(r.ref)) continue
+    if (!isTask(r.ref)) continue
     if (!r.place) continue
     const place = placeName(r.place)
     const t = Date.parse(r.time)

@@ -4,7 +4,8 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assert, test } from 'orca/testing'
-import { legacyWords, OUTCOMES, PLACES, readLine, readLog, ROLES, SCHEMA } from './runlog'
+import { problems } from '../spec/bot-run-log/check.mjs'
+import { isTask, legacyWords, OUTCOMES, PLACES, readLine, readLog, ROLES, SCHEMA } from './runlog'
 
 const SPEC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'spec', 'bot-run-log')
 const fixture = (n: string) => fs.readFileSync(path.join(SPEC, 'fixtures', n), 'utf8')
@@ -31,6 +32,16 @@ test('skips junk, keeps unknown fields out, counts later versions', () => {
   assert.equal(otherVersion, 1)
   const odd = readLine({ schema: SCHEMA, time: 't', station: 's', ref: 'pr#1', result: 'x', role: 'wizard', outcome: 'teleported', place: 'moon' })
   assert.deepEqual(odd && odd !== 'other' && [odd.role, odd.outcome, odd.place], ['ops', 'info', null])
+})
+
+test('a Jira-style issue key is a task: its place is kept, and the checker agrees', () => {
+  const line = { schema: SCHEMA, time: '2026-12-10T09:00:00Z', station: 'review', ref: 'issue#ABC-123', result: 'pass', role: 'review', outcome: 'pass', place: 'qa' }
+  const r = readLine(line)
+  assert.deepEqual(r && r !== 'other' && [r.ref, r.place], ['issue#ABC-123', 'qa'])
+  assert.deepEqual(problems(line), [])
+  const refs = ['pr#7', 'issue#215', 'issue#ABC-123', 'issue#A_1-9', 'pr#ABC-1', 'issue#abc-1', 'issue#ABC-', 'issue#-1', 'lane', '-']
+  assert.deepEqual(refs.filter(isTask), ['pr#7', 'issue#215', 'issue#ABC-123', 'issue#A_1-9'])
+  assert.deepEqual(refs.filter((ref) => !problems({ ...line, ref }).length), refs.filter(isTask))
 })
 
 test('works out the words for version 0 lines of Orca Bot Factory', () => {

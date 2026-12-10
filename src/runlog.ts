@@ -28,7 +28,8 @@ export type Run = {
   note?: string
 }
 
-const isTask = (ref: string) => /^(pr|issue)#\d+$/.test(ref)
+/** A task ref: pr#<n>, or issue#<id> where the id is a GitHub number or a Jira-style key (ABC-123). */
+export const isTask = (ref: string) => /^(pr#\d+|issue#(\d+|[A-Z][A-Z0-9_]*-\d+))$/.test(ref)
 const pick = <T extends string>(list: readonly T[], x: unknown): T | null => (list.includes(x as T) ? (x as T) : null)
 
 /** The shared words for a version 0 line of Orca Bot Factory, from its station and result names. */
