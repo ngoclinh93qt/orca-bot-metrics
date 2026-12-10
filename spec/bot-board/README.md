@@ -27,7 +27,7 @@ The file is a snapshot: the writer replaces it whole (write to a temp file, then
 | `milestones[].open` / `closed` | issue counts in the milestone |
 | `milestones[].forecast` | latest current ETA among its open tasks, or `null` |
 | `milestones[].late` | `forecast` is after `due` |
-| `tasks[]` | open tasks only; `ref` is `issue#<n>` as in the run log |
+| `tasks[]` | open tasks only; `ref` is `issue#<id>` as in the run log |
 | `tasks[].stage` | the factory stage (`idea`, `design`, `arch`, `ready`, `building`, `rework`, `review`, `qa`, `approved`, `needs-human`, …) |
 | `tasks[].promised` | the date promised when the task became ready; it does not move by itself |
 | `tasks[].eta` | the current ETA from measured cycle times, or `null` before the task is ready |

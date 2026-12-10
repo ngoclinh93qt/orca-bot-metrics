@@ -16,7 +16,7 @@
     "ref": {
       "type": "string",
       "minLength": 1,
-      "description": "What the line is about: pr#<n>, issue#<n>, a 40-character commit sha, or a free word (a lane, a station key, '-')."
+      "description": "What the line is about: pr#<n>, issue#<id> (a GitHub number or a Jira-style key such as ABC-123), a 40-character commit sha, or a free word (a lane, a station key, '-')."
     },
     "result": { "type": "string", "minLength": 1, "description": "The writer's own word for what happened. Free text; readers use outcome for meaning." },
     "role": {

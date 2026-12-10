@@ -30,7 +30,7 @@ The point of the format is that every line says what it means in shared words (`
 | `schema` | yes | Always `"bot-run-log/1"` in this version. |
 | `time` | yes | When, RFC 3339 in UTC ending in `Z`. |
 | `station` | yes | The writer's own name for the step (`builder-opus`, `review`, `nhip`). |
-| `ref` | yes | What it is about: `pr#<n>`, `issue#<n>`, a 40-character commit sha, or a free word (`-`, a lane). |
+| `ref` | yes | What it is about: `pr#<n>`, `issue#<id>`, a 40-character commit sha, or a free word (`-`, a lane). The issue `<id>` is a GitHub number (`issue#215`) or a Jira-style key (`issue#ABC-123`: capital letter, then capitals, digits or `_`, a dash and a number). |
 | `result` | yes | The writer's own word (`claimed-rework`, `blocked:merge`). For people; readers use `outcome`. |
 | `role` | yes | What kind of step wrote it, from the list below. |
 | `outcome` | yes | What happened, from the list below. |
@@ -103,3 +103,4 @@ The board a reader draws, left to right: `plan` → `ready` → `build` → `rev
 ## Changes
 
 - 2026-12-02: version 1.
+- 2026-12-10: `issue#<id>` also takes a Jira-style key (`issue#ABC-123`), so a writer whose tasks live in Jira can give them a `place`.

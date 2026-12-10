@@ -22,7 +22,7 @@ export function problems(d) {
   for (const k of ['role', 'outcome', 'place']) if (k in d && !P[k].enum.includes(d[k])) out.push(`${k} ${JSON.stringify(d[k])} is not one of ${P[k].enum.join(', ')}`)
   if ('rounds' in d && !(Number.isInteger(d.rounds) && d.rounds >= 0)) out.push('rounds is not a whole number ≥ 0')
   for (const k of ['note', 'ws']) if (k in d && typeof d[k] !== 'string') out.push(`${k} is not text`)
-  if ('place' in d && !/^(pr|issue)#\d+$/.test(String(d.ref))) out.push('place given for a ref that is not pr#/issue#')
+  if ('place' in d && !/^(pr#\d+|issue#(\d+|[A-Z][A-Z0-9_]*-\d+))$/.test(String(d.ref))) out.push('place given for a ref that is not pr#/issue#')
   return out
 }
 
