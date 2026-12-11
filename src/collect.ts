@@ -56,8 +56,10 @@ export function dayOf(ms: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
-const STATION_RE = /Project: (\S+) \((\/[^,)]+),.*?Station: ([\w-]+)/
-const WS_RE = /-wt\/(bot-[a-z-]+-\d{8}T\d{6}(?:-\d+-\d+)?)/
+// The project path is a POSIX one or a Windows one (C:\x or C:/x).
+const STATION_RE = /Project: (\S+) \((\/[^,)]+|[A-Za-z]:[\\/][^,)]+),.*?Station: ([\w-]+)/
+// Read from the raw JSON line, where a Windows path's backslashes are doubled: -wt\\bot-….
+const WS_RE = /-wt[\\/]+(bot-[a-z-]+-\d{8}T\d{6}(?:-\d+-\d+)?)/
 const PR_RES = [/verdict\.sh (\d{1,5}) /g, /pull\/(\d{1,5})/g, /\bPR=(\d{1,5})\b/g, /pr checkout "?(\d{1,5})/g, /pr#(\d{1,5})/g]
 
 function classify(first: string): { kind: string; project: string; projectPath: string } {
@@ -253,7 +255,8 @@ async function readCodex(file: string): Promise<Session | null> {
     if (n === 1) {
       try {
         const p = JSON.parse(l).payload
-        const m = /\/\.orca\/bots\/([^/]+)/.exec(p?.cwd ?? '')
+        // The bot folder, with either path separator: C:\Users\x\.orca\bots\<bot> on Windows.
+        const m = /[\\/]\.orca[\\/]bots[\\/]([^\\/]+)/.exec(p?.cwd ?? '')
         if (!m) return null
         bot = m[1]
         id = p.id
