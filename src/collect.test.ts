@@ -68,6 +68,31 @@ for (const ws of ['bot-reviewer-20261130T101045', 'bot-reviewer-20261202T124237-
   })
 }
 
+// A run can also sit in an Orca workspace folder instead of <project>-wt: the name is the same, the folder before it is not.
+for (const dir of ['/Users/x/orca/workspaces/demo', 'C:\\Users\\x\\orca\\workspaces\\demo']) {
+  test(`joins a run to its PR from an Orca workspace folder ${dir}`, async () => {
+    const now = Date.now()
+    const { home, project } = makeHome(now)
+    try {
+      const claudeFile = path.join(home, '.claude', 'projects', '-Users-x--orca-bots-gilfoyle', 's-claude.jsonl')
+      const claude = fs.readFileSync(claudeFile, 'utf8').split('\n')
+      const call = JSON.parse(claude[1])
+      const sep = dir.includes('\\') ? '\\' : '/'
+      call.message.content[0].input.command = `cd ${dir}${sep}bot-reviewer-20261130T101045 && factory/bin/verdict.sh 7 review pass r.md`
+      claude[1] = JSON.stringify(call)
+      fs.writeFileSync(claudeFile, claude.join('\n'))
+
+      const { sessions } = await scan(30, home)
+      const c = sessions.find((s) => s.prov === 'claude')!
+      assert.equal(c.ws, 'bot-reviewer-20261130T101045')
+      const s = build({ sessions, runs: { demo: readRuns(project) }, days: 7, now, markers: [], scan: null, scanning: false })
+      assert.deepEqual([s.prs.length, s.prs[0].pr, s.prs[0].exact], [1, 7, true])
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+  })
+}
+
 test('reads Windows paths: a Codex bot folder, a station prompt with a drive path and a worktree with backslashes', async () => {
   const now = Date.now()
   const { home, project } = makeHome(now)
