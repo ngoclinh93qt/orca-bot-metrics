@@ -58,8 +58,9 @@ export function dayOf(ms: number): string {
 
 // The project path is a POSIX one or a Windows one (C:\x or C:/x).
 const STATION_RE = /Project: (\S+) \((\/[^,)]+|[A-Za-z]:[\\/][^,)]+),.*?Station: ([\w-]+)/
-// Read from the raw JSON line, where a Windows path's backslashes are doubled: -wt\\bot-….
-const WS_RE = /-wt[\\/]+(bot-[a-z-]+-\d{8}T\d{6}(?:-\d+-\d+)?)/
+// The run's folder, under <project>-wt or an Orca workspace folder. Read from the raw JSON line, where a
+// Windows path's backslashes are doubled: -wt\\bot-….
+const WS_RE = /[\\/](bot-[a-z-]+-\d{8}T\d{6}(?:-\d+-\d+)?)(?![\w-])/
 const PR_RES = [/verdict\.sh (\d{1,5}) /g, /pull\/(\d{1,5})/g, /\bPR=(\d{1,5})\b/g, /pr checkout "?(\d{1,5})/g, /pr#(\d{1,5})/g]
 
 function classify(first: string): { kind: string; project: string; projectPath: string } {
