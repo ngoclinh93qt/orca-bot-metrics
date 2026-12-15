@@ -21,6 +21,9 @@ orca plugin open ngoclinh93qt.bot-metrics --panel bot-metrics
 Needs Orca 1.4.246 or newer and bots that run Claude Code or Codex. The full guide, with the
 Canvas set-up, updates and troubleshooting, is in [docs/INSTALL.md](docs/INSTALL.md).
 
+The panel starts in English. Choose **简体中文** in the top bar to switch to Simplified Chinese, or
+**English** to switch back. Bot Metrics remembers the choice locally and keeps bot names as they are.
+
 ## Made for Orca Bot Factory
 
 Bot Metrics works with any Orca bots, but it shines next to

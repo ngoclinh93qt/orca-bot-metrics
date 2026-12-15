@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -50,8 +50,9 @@
   .ib svg { width: 16px; height: 16px; }
   .spin svg { animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--pn2); border: 1px solid var(--line); font-size: 12px; }
-  .chip b { color: var(--yel); font-weight: 600; }
+  .chip { max-width: 100%; display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--pn2); border: 1px solid var(--line); font-size: 12px; }
+  .language { white-space: nowrap; }
+  .chip b { overflow-wrap: anywhere; min-width: 0; color: var(--yel); font-weight: 600; }
   .chip button { border: 0; background: none; color: var(--mu); cursor: pointer; padding: 0 5px; }
   .tabs { display: none; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
   .tabs button { border: 0; background: none; padding: 8px 9px; color: var(--mu); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
@@ -78,7 +79,7 @@
   .pn > header .t { color: var(--c, var(--tea)); }
   .pn > header .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--mu); font-size: 12px; }
   .pn .bd { padding: 12px 14px; }
-  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 14px; }
   .two .pn { margin-bottom: 0; }
   .gap { height: 14px; }
 
@@ -103,7 +104,7 @@
   .stats .v.w { color: var(--tx); }
 
   /* grid tables */
-  .tbl { font-size: 12.5px; }
+  .tbl { font-size: 12.5px; overflow-x: auto; }
   .tbl .h, .tbl .r { display: grid; grid-template-columns: var(--cols); gap: 10px; align-items: center; padding: 0 12px; }
   .tbl .h { font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--tx2); font-weight: 600; padding-top: 10px; padding-bottom: 8px; }
   .tbl .r { min-height: 36px; border-top: 1px solid var(--line); font-family: var(--mono); font-variant-numeric: tabular-nums; position: relative;
@@ -111,6 +112,34 @@
   .tbl .r.click { cursor: pointer; }
   .tbl .r.click:hover { background-color: var(--row); }
   .tbl .r > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ranking { container-type: inline-size; }
+  .ranking .bot { display: flex; align-items: center; }
+  .bot, .run-label, .who, .idea, .err, .pn > header, .af-kv, .callinfo, .empty, .mv-card h3 { overflow-wrap: anywhere; }
+  .tbl .r .bot, .tbl .r .run-label, .kpi .v .bot { white-space: normal; }
+  .tbl .r.wrap .kind, .tbl .sub { overflow-wrap: anywhere; }
+  .lane .nm .bot { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  .ranking .bot, .run-label .bot { font-family: var(--sans); font-weight: 600; }
+  .tbl .h > * { min-width: 0; overflow-wrap: anywhere; }
+  .who { max-width: 100%; }
+  .who i, .who b { flex: none; }
+  .foot .mono { overflow: hidden; text-overflow: ellipsis; }
+  .tbl .r .run-label, .ranking .r .bot { padding-block: 5px; }
+  @container (max-width: 430px) {
+    .ranking .h, .ranking .r { --cols: minmax(0,1fr) 76px 48px; }
+    .ranking .opt { display: none; }
+  }
+  @media (max-width: 460px) {
+    .title small { display: none; }
+    .bar .seg { order: 1; }
+    .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .kpi .v { font-size: 18px; }
+    .tbl .r { font-size: 11px; }
+    body .tbl .h { font-size: 10px; letter-spacing: 0; padding-block: 6px; }
+    .idea h3 { min-width: 110px; }
+    .kpi .s { white-space: normal; overflow-wrap: anywhere; }
+    .idea .top, .af-selbar { flex-wrap: wrap; }
+    .af-selbar { max-width: 96vw; }
+  }
   .tbl .num { text-align: right; }
   .tbl .y { color: var(--yel); }
   .tbl .g { color: var(--grn); }
@@ -233,6 +262,7 @@
   .ticks i { position: absolute; top: 3px; width: 6px; height: 6px; border-radius: 50%; transform: translateX(-3px); }
   .scrub { position: absolute; top: 0; bottom: 0; left: calc(14px + 92px); right: 14px; cursor: ew-resize; }
   .cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--org); pointer-events: none; box-shadow: 0 0 0 3px rgba(240, 138, 75, 0.15); }
+  .cursor.end::after { left: auto; right: 6px; }
   .cursor::after { content: attr(data-t); position: absolute; top: -2px; left: 6px; font-family: var(--mono); font-size: 10.5px; color: var(--org); white-space: nowrap; background: var(--pn); padding: 0 3px; border-radius: 3px; }
   .cvbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   select { background: var(--pn2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
@@ -243,7 +273,7 @@
   @keyframes blink { 50% { opacity: 0.25; } }
 
   /* optimize */
-  .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; margin-bottom: 14px; }
+  .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 14px; margin-bottom: 14px; }
   .idea { background: var(--pn); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 14px 20px; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
   .idea::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
   .idea .top { display: flex; align-items: flex-start; gap: 12px; }
@@ -279,7 +309,7 @@
   .note-form input { flex: 1; min-width: 0; }
 
   #tip { position: fixed; pointer-events: none; z-index: 20; background: var(--pn2); color: var(--tx); border: 1px solid var(--line2); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    font-size: 11.5px; padding: 7px 9px; border-radius: 8px; max-width: 320px; opacity: 0; transition: opacity 0.08s; white-space: pre-line; font-family: var(--mono); }
+    font-size: 11.5px; padding: 7px 9px; border-radius: 8px; max-width: min(320px, 95vw); overflow-wrap: anywhere; opacity: 0; transition: opacity 0.08s; white-space: pre-line; font-family: var(--mono); }
   #tip.on { opacity: 1; }
   .anim .pn, .anim .kpi { animation: rise 0.28s ease-out both; }
   @keyframes rise { from { opacity: 0.001; transform: translateY(4px); } }
@@ -388,6 +418,53 @@
   'use strict'
   // Bot Metrics. Talks only to this plugin's worker: metrics.get, canvas.get, board.get, artifacts.*, session.get, markers.*.
 
+  // Only translate panel labels. Keep names, filter values and the worker's keys intact.
+  let lang = 'en'
+  const ZH = {
+    'Not running inside Orca.': '请在 Orca 中打开此面板。',
+    'Could not read the numbers.': '无法读取用量。',
+    'That run is no longer in the scanned span.': '该会话已不在扫描范围内。',
+    'That project is not known yet; refresh and try again.': '找不到项目，请刷新后重试。',
+    Usage: '用量概览', Optimize: '优化建议', 'Where tokens go': '用量明细', Canvas: '流程画布', Milestones: '里程碑',
+    Artifacts: '产物', Runs: '会话', PRs: '合并请求', Notes: '变更记录',
+    'builder-opus': '开发 (Opus)', 'builder-sonnet': '开发 (Sonnet)', reviewer: '评审', shipper: '发布', improver: '改进',
+    medic: '故障处理', jared: '营销', architect: '架构', navigator: '规划', security: '安全', nhip: 'Nhịp 定时任务',
+    'issue #': '议题 #', File: '文件', Delete: '删除', Project: '项目',
+    'Largest first': '从大到小', 'Clear filters': '清除筛选', 'Cancel': '取消', 'Copied': '已复制', 'Station': '环节',
+    'Bot': '角色', 'Tokens': '词元', 'first read': '首次读取', 'click to replay': '点击回放', 'Kind': '类别',
+    'Avg/run': '次均', 'tokens': '个词元', 'Where it went': '用量构成', 'Change': '变更', 'Read': '首次读取',
+    'Paid': '累计用量', '← All runs': '← 全部会话', 'Pause': '暂停', 'Play': '播放', 'PR cost': '合并请求用量',
+    'due': '截止', 'forecast': '预计', 'more': '项', 'Live': '实时', 'Replay': '回放',
+    Fit: '适应窗口', 'found no work': '空跑',
+    'Startup context': '启动上下文', 'Shell output': '命令输出', 'Harness lists': '环境清单', 'Own earlier output': '模型先前输出',
+    Prompts: '提示词', 'File reads': '文件读取', 'Compacted summary': '压缩摘要', Output: '模型输出', Search: '搜索',
+    Edits: '编辑', Subagents: '子代理', Skills: '技能', Web: '网页', 'Tool loading': '工具加载', 'MCP tools': 'MCP 工具',
+    'Other tools': '其他工具', 'Unexplained growth': '未归类增量', 'Tool list': '工具清单', 'MCP instructions': 'MCP 说明',
+    'Skill list': '技能清单', 'Agent list': '代理清单', 'Rules files': '规则文件', 'Hook context': '钩子上下文',
+    'Queued messages': '排队消息', 'Workspace state': '工作区状态', 'Developer notes': '开发者说明', Messages: '消息',
+    'Tool calls': '工具调用', Thinking: '推理', Replies: '回复', context: '上下文', summary: '摘要',
+    'Build (Opus)': '开发 (Opus)', 'Build (Sonnet)': '开发 (Sonnet)', Review: '评审', QA: '测试', Ship: '发布',
+    Improver: '改进', Medic: '故障处理', Marketing: '营销', Architect: '架构', Navigator: '规划', Security: '安全',
+    'Nhịp alarm': 'Nhịp 定时任务', 'Chat / handoff': '对话与交接', 'Look around': '主动巡检', lookaround: '主动巡检', chat: '对话', Plan: '规划', Ready: '就绪', Build: '开发',
+    Done: '已完成', Human: '需人工处理', Chat: '对话', Ops: '运维', 'Review / QA': '评审与测试', Building: '开发中', 'Not started': '未开始',
+    'Quick fix': '快速调整', 'Some work': '适度调整', 'Bigger change': '较大改动', Yesterday: '昨天', Today: '今天', 'This week': '本周', Older: '更早',
+    Builds: '构建包', Designs: '设计稿', 'Images & video': '图片与视频', Docs: '文档', Pages: '页面', Links: '链接',
+    build: '构建包', design: '设计', media: '媒体', doc: '文档', page: '页面', link: '链接', image: '图片', video: '视频',
+    'waiting on a person': '等待人工处理', 'past its promised date': '已超过承诺日期', 'too long in its stage': '当前阶段停留过久',
+    'at the round limit': '已达轮次上限', 'not ready yet': '尚未就绪', 'milestone late': '里程碑延期', 'waits for stuck work': '等待受阻的前置任务',
+    idea: '构思', arch: '架构', ready: '就绪', building: '开发中', rework: '返工', review: '评审', qa: '测试', approved: '已通过',
+    'needs-human': '需人工处理', polish: '打磨', owner: '你', merged: '已合并', opened: '已创建', pass: '通过', changes: '需修改',
+    claimed: '已领取', blocked: '受阻', dispatched: '已派发', stale: '已过期', failed: '失败', skipped: '已跳过', moved: '已流转',
+    released: '已释放', dropped: '已放弃', 'handed-off': '已交接', info: '信息', '(no milestone)': '无里程碑'
+  }
+  function tr(en, zh) {
+    if (lang === 'en') return en
+    return zh ?? (Object.hasOwn(ZH, en) ? ZH[en] : en)
+  }
+  const namedItems = ['Startup context', 'Compacted summary', 'Harness lists', 'Prompts', 'Own earlier output', 'Output']
+  const itemName = (cat, key) => namedItems.includes(cat) ? tr(key) : key
+  const botSpan = (name) => `<span class="bot">${esc(name)}</span>`
+
   const CAT = {
     'Startup context': '#5b8cff', 'Shell output': '#f08a4b', 'Harness lists': '#3dd6c6', 'Own earlier output': '#f2c94c',
     'Prompts': '#e86bd6', 'File reads': '#4ade80', 'Compacted summary': '#a78bfa', 'Output': '#22d3ee', 'Search': '#c08457',
@@ -403,6 +480,14 @@
     'File reads': 'Files read with the Read tool.',
     'Compacted summary': 'The summary that replaces the context after a compaction.',
     'Output': 'Tokens the model wrote.'
+  }
+  const ABOUT_ZH = {
+    'Startup context': '系统提示、工具清单、规则和任务，每次调用都会重读。',
+    'Shell output': '命令输出会留在上下文中，后续调用都会重读。',
+    'Harness lists': '会话期间加载的工具、MCP、技能及代理清单。',
+    'Own earlier output': '模型先前的工具调用、推理和回复会被后续调用重读。',
+    Prompts: '会话期间发给角色的消息。', 'File reads': '通过 Read 工具读取的文件。',
+    'Compacted summary': '压缩后替代原上下文的摘要。', Output: '模型生成的词元。'
   }
   const STAGE = { Plan: '#a78bfa', Ready: '#5b8cff', Build: '#f08a4b', Review: '#f2c94c', QA: '#e86bd6', Ship: '#3dd6c6', Done: '#4ade80', Human: '#ef5b5b', Chat: '#8b93a7', Ops: '#94a3b8' }
   const BOTC = ['#f08a4b', '#5b8cff', '#e86bd6', '#3dd6c6', '#f2c94c', '#a78bfa', '#4ade80', '#38bdf8', '#f472b6', '#c08457', '#84cc16', '#ef5b5b']
@@ -425,27 +510,34 @@
   const VIEWS = [['usage', 'Usage'], ['optimize', 'Optimize'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['board', 'Milestones'], ['files', 'Artifacts'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
 
   const S = { view: 'usage', days: 7, filter: {}, data: null, loading: false, err: '', open: {}, small: false, sess: null, sessLoading: false, at: -1, playing: false, timer: 0, note: '', anim: true }
-  const C = { hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false }
+  const C = { err: '', hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false }
 
   // ---------- helpers ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
   function fmt(n) {
     n = Number(n) || 0
     const a = Math.abs(n)
+    if (lang === 'zh-CN') {
+      if (a >= 1e8) return (n / 1e8).toFixed(a >= 1e10 ? 1 : 2) + '亿'
+      if (a >= 1e4) return (n / 1e4).toFixed(a >= 1e7 ? 0 : 1) + '万'
+      return String(Math.round(n))
+    }
     if (a >= 1e9) return (n / 1e9).toFixed(a >= 1e10 ? 1 : 2) + 'B'
     if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e8 ? 0 : 1) + 'M'
     if (a >= 1e3) return (n / 1e3).toFixed(a >= 1e5 ? 0 : 1) + 'K'
     return String(Math.round(n))
   }
-  const int = (n) => Math.round(n).toLocaleString('en-US')
+  const int = (n) => Math.round(n).toLocaleString(tr('en-US', 'zh-CN'))
   const pct = (a, b) => (b ? (100 * a) / b : 0)
   const p1 = (x) => (x >= 10 ? x.toFixed(0) : x.toFixed(1)) + '%'
   const cc = (c) => CAT[c] || '#8b93a7'
   const order = () => (S.data && S.data.cats) || Object.keys(CAT)
+  const minutesSince = (t, T) => Math.max(0, Math.round((T - t) / 60000))
+  const duration = (m) => m < 60 ? m + tr('m', '分钟') : m < 2880 ? Math.round(m / 60) + tr('h', '小时') : Math.round(m / 1440) + tr('d', '天')
   function ago(ms) {
     if (!ms) return '–'
-    const m = Math.max(0, Math.round((Date.now() - ms) / 60000))
-    return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 2880 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'
+    const m = minutesSince(ms, Date.now())
+    return m < 1 ? tr('now', '刚刚') : duration(m)
   }
   const p2 = (n) => String(n).padStart(2, '0')
   const hm = (ms) => { const d = new Date(ms); return p2(d.getHours()) + ':' + p2(d.getMinutes()) }
@@ -455,21 +547,50 @@
     for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
     return BOTC[h % BOTC.length]
   }
-  const initials = (n) => n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  const initials = (n) => n.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase()
   function delta(now, prev) {
     if (!prev) return ''
     const d = pct(now - prev, prev)
-    return `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%</span> vs previous`
+    return `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%</span> ${tr('vs previous', '较上期')}`
   }
   function stack(cats, h) {
     const tot = Object.values(cats || {}).reduce((a, b) => a + b, 0)
     if (!tot) return `<div class="stack"${h ? ` style="height:${h}px"` : ''}></div>`
     return `<div class="stack"${h ? ` style="height:${h}px"` : ''}>` + order().filter((c) => cats[c] > 0 && pct(cats[c], tot) > 0.3).map((c) =>
-      `<i style="width:${pct(cats[c], tot)}%;background:${cc(c)}" data-tip="${esc(c)}\n${fmt(cats[c])} · ${p1(pct(cats[c], tot))}"></i>`).join('') + '</div>'
+      `<i style="width:${pct(cats[c], tot)}%;background:${cc(c)}" data-tip="${esc(tr(c))}\n${fmt(cats[c])} · ${p1(pct(cats[c], tot))}"></i>`).join('') + '</div>'
   }
   const panel = (title, color, body, right = '', pad = false) =>
     `<section class="pn" style="--c:${color}"><header><i></i><span class="t">${title}</span>${right ? `<span class="r">${right}</span>` : ''}</header>${pad ? `<div class="bd">${body}</div>` : body}</section>`
   const empty = (t, b) => `<div class="empty"><b>${esc(t)}</b>${b}</div>`
+
+  // A slow initial read must not undo a click. Save rapid changes in click order.
+  let languageRevision = 0
+  let languageError = ''
+  let saving = Promise.resolve()
+  async function readLanguage() {
+    try {
+      const saved = await window.orca?.storage?.get('language')
+      if (!languageRevision && saved === 'zh-CN') { lang = saved; render() }
+    } catch (e) {
+      if (!languageRevision) {
+        languageError = 'Could not read language preference. ' + errText(e)
+        render()
+      }
+    }
+  }
+  function changeLanguage() {
+    const change = ++languageRevision
+    languageError = ''
+    const next = lang === 'en' ? 'zh-CN' : 'en'
+    lang = next
+    render()
+    saving = saving.then(() => window.orca.storage.set('language', next)).catch((e) => {
+      if (change === languageRevision) {
+        languageError = tr('Could not save language preference. ', '无法保存语言偏好。') + errText(e)
+        render()
+      }
+    })
+  }
 
   // ---------- data ----------
   function call(name, input, timeoutMs) {
@@ -492,40 +613,43 @@
     render()
   }
   async function loadCanvas(refresh, quiet) {
+    C.err = ''
     if (!quiet) { C.loading = true; render() }
     try {
       C.data = await call('canvas.get', { hours: C.hours, project: C.project, refresh: !!refresh }, 180000)
       C.project = C.data.project
     } catch (e) {
-      S.err = errText(e)
+      C.err = errText(e)
     }
     C.loading = false
     if (S.view !== 'canvas') return
-    if (quiet) { paintCanvas(); const l = document.getElementById('lanes'); if (l) l.innerHTML = lanes(C.data) } else render()
+    if (quiet && C.data && !C.err) { paintCanvas(); const l = document.getElementById('lanes'); if (l) l.innerHTML = lanes(C.data) } else render()
   }
-  const B = { data: null, loading: false, project: '', open: '' }
+  const B = { err: '', data: null, loading: false, project: '', open: '' }
   async function loadBoard(refresh) {
+    B.err = ''
     B.loading = true; render()
     try {
       B.data = await call('board.get', { project: B.project, refresh: !!refresh }, 180000)
       B.project = B.data.project
     } catch (e) {
-      S.err = errText(e)
+      B.err = errText(e)
     }
     B.loading = false
     if (S.view === 'board') render()
   }
   // ---------- Artifacts ----------
   const AK = { build: ['Builds', 'var(--grn)'], design: ['Designs', 'var(--pnk)'], media: ['Images & video', 'var(--blu)'], doc: ['Docs', 'var(--yel)'], page: ['Pages', 'var(--tea)'], link: ['Links', 'var(--vio)'] }
-  const A = { data: null, loading: false, project: '', kind: '', q: '', ms: '', bot: '', when: '', sort: 'new', sel: null, open: '', prev: {}, thumbs: {}, tbusy: false, confirm: false, busy: false, toast: '' }
+  const A = { err: '', data: null, loading: false, project: '', kind: '', q: '', ms: '', bot: '', when: '', sort: 'new', sel: null, open: '', prev: {}, thumbs: {}, tbusy: false, confirm: false, busy: false, toast: '' }
   async function loadArtifacts(refresh) {
+    A.err = ''
     A.loading = true; render()
     try {
       A.data = await call('artifacts.get', { project: A.project, refresh: !!refresh }, 180000)
       A.project = A.data.project
       if (A.open && !A.data.items.some((x) => x.id === A.open)) A.open = ''
     } catch (e) {
-      S.err = errText(e)
+      A.err = errText(e)
     }
     A.loading = false
     if (S.view === 'files') render()
@@ -557,15 +681,15 @@
     const ms = Date.now() - Date.parse(t)
     if (!(ms >= 0)) return ''
     const m = Math.round(ms / 60000)
-    if (m < 60) return m <= 1 ? 'just now' : m + ' min ago'
+    if (m < 60) return m <= 1 ? tr('just now', '刚刚') : m + tr(' min ago', ' 分钟前')
     const h = Math.round(m / 60)
-    if (h < 24) return h + ' h ago'
+    if (h < 24) return h + tr(' h ago', ' 小时前')
     const d = Math.round(h / 24)
-    return d === 1 ? 'yesterday' : d < 14 ? d + ' d ago' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    return d === 1 ? tr('yesterday', '昨天') : d < 14 ? d + tr(' d ago', ' 天前') : new Date(t).toLocaleDateString(lang, { day: 'numeric', month: 'short' })
   }
   const afBotC = (b) => { let h = 0; for (const c of b || '') h = (h * 31 + c.charCodeAt(0)) >>> 0; return b === 'owner' ? 'var(--mu)' : BOTC[h % BOTC.length] }
   const afRef = (a) => a.pr ? 'PR #' + a.pr : a.issue ? '#' + a.issue : ''
-  const afHost = (u) => { try { return new URL(u).host.replace(/^www\./, '') } catch { return 'link' } }
+  const afHost = (u) => { try { return new URL(u).host.replace(/^www\./, '') } catch { return tr('link') } }
   const afExt = (a) => ((a.path || '').split('.').pop() || '').toLowerCase()
   function afVisible() {
     const v = A.data
@@ -584,7 +708,7 @@
     if (a.thumb && th === undefined) return `<div class="af-ico" style="opacity:.3">◌</div>`
     const mime = a.mime || ''
     if (mime.startsWith('video/')) return `<div class="af-play">▶</div>`
-    if (a.kind === 'build') { const ver = (/\d+\.\d+(\.\d+)?/.exec(a.title) || [''])[0]; return `<div class="af-box">📦</div><span class="af-ver">${ver ? 'v' + esc(ver) + ' · ' : ''}.${esc(afExt(a) || 'file')}</span>` }
+    if (a.kind === 'build') { const ver = (/\d+\.\d+(\.\d+)?/.exec(a.title) || [''])[0]; return `<div class="af-box">📦</div><span class="af-ver">${ver ? 'v' + esc(ver) + ' · ' : ''}.${esc(afExt(a) || tr('file', '文件'))}</span>` }
     if (a.url) { const h = afHost(a.url); return `<div class="af-lnk"><div class="fav" style="background:${h.includes('claude.ai') ? '#c96442' : h.includes('github') ? '#4b5563' : h.includes('itch') ? '#fa5c5c' : afBotC(h)}">${esc(h[0] ? h[0].toUpperCase() : '↗')}</div><div class="host">${esc(h)}</div></div>` }
     if (a.kind === 'page' || mime === 'text/html') return `<div class="af-win"><div class="tb"><i></i><i></i><i></i></div><div class="pg">${esc(a.title)}</div></div>`
     if (mime.startsWith('text/') || a.kind === 'doc') return `<div class="af-paper"><h4>${esc(a.title)}</h4><div class="ln" style="width:86%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:78%"></div><div class="ln" style="width:52%"></div><div class="ln" style="width:66%"></div></div>`
@@ -593,8 +717,8 @@
   function afCard(a) {
     const sel = A.sel && A.sel.has(a.id), col = AK[a.kind][1], video = (a.mime || '').startsWith('video/')
     const badge = a.kind === 'media' ? (video ? 'video' : 'image') : a.kind
-    return `<div class="af-card ${sel ? 'sel' : ''} ${A.open === a.id ? 'open' : ''}" data-act="afcard" data-id="${esc(a.id)}"><div class="af-th">${afThumb(a)}${A.sel ? `<span class="af-ck">${sel ? '✓' : ''}</span>` : ''}<span class="af-kind" style="--c:${col}">${badge}</span>${a.missing ? '<span class="af-miss">file missing</span>' : ''}</div>
-      <div class="af-bd"><div class="t" title="${esc(a.title)}">${esc(a.title)}</div><div class="m"><i class="af-dot" style="background:${afBotC(a.bot)}"></i>${esc(a.bot)}${afRef(a) ? ' · ' + esc(afRef(a)) : ''}<span class="r">${a.url ? 'link' : afSize(a.size)}</span></div><div class="m">${esc(afAgo(a.time))}</div></div></div>`
+    return `<div class="af-card ${sel ? 'sel' : ''} ${A.open === a.id ? 'open' : ''}" data-act="afcard" data-id="${esc(a.id)}"><div class="af-th">${afThumb(a)}${A.sel ? `<span class="af-ck">${sel ? '✓' : ''}</span>` : ''}<span class="af-kind" style="--c:${col}">${esc(tr(badge))}</span>${a.missing ? `<span class="af-miss">${tr('file missing', '文件缺失')}</span>` : ''}</div>
+      <div class="af-bd"><div class="t" title="${esc(a.title)}">${esc(a.title)}</div><div class="m" data-tip="${esc(a.bot)}"><i class="af-dot" style="background:${afBotC(a.bot)}"></i>${botSpan(a.bot)}${afRef(a) ? ' · ' + esc(afRef(a)) : ''}<span class="r">${a.url ? tr('link') : afSize(a.size)}</span></div><div class="m">${esc(afAgo(a.time))}</div></div></div>`
   }
   function afMd(src) {
     const inl = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\([^)]*\)/g, '<u>$1</u>')
@@ -619,76 +743,91 @@
     const p = A.prev[a.id]
     let ph
     if (a.url) ph = `<div class="af-lnk" style="padding:26px 0">${afThumb(a)}</div>`
-    else if (a.missing) ph = `<div class="mu" style="padding:30px 12px;text-align:center">The file is no longer in the store.<br>Delete clears it from the list.</div>`
-    else if (!p || p.kind === 'loading') ph = `<div class="mu" style="padding:30px">Loading preview…</div>`
+    else if (a.missing) ph = `<div class="mu" style="padding:30px 12px;text-align:center">${tr(`The file is no longer in the store.<br>Delete clears it from the list.`, `文件已不在产物库中。<br>删除将从列表移除此记录。`)}</div>`
+    else if (!p || p.kind === 'loading') ph = `<div class="mu" style="padding:30px">${tr('Loading preview…', '正在加载预览…')}</div>`
     else if (p.kind === 'image') ph = `<img src="${esc(p.data)}" alt="">`
     else if (p.kind === 'video') ph = `<video src="${esc(p.data)}" controls playsinline></video>`
     else if (p.kind === 'md') ph = `<div class="af-md">${(a.mime === 'text/plain' ? '<pre>' + esc(p.text) + '</pre>' : afMd(p.text))}</div>`
-    else if (p.kind === 'html') ph = `<iframe sandbox="" srcdoc="${esc(p.text)}" title="Page preview"></iframe>`
-    else ph = `<div style="padding:22px 0;text-align:center">${afThumb(a)}<div class="mu" style="margin-top:8px;font-size:12px">No preview for this file. Open it or show it in Finder.</div></div>`
+    else if (p.kind === 'html') ph = `<iframe sandbox="" srcdoc="${esc(p.text)}" title="${tr('Page preview', '页面预览')}"></iframe>`
+    else ph = `<div style="padding:22px 0;text-align:center">${afThumb(a)}<div class="mu" style="margin-top:8px;font-size:12px">${tr('No preview for this file. Open it or show it in Finder.', '暂不支持预览，可直接打开或在访达中查看。')}</div></div>`
     const repo = A.data.repo
-    const link = (kind, n) => repo ? `<a href="https://github.com/${esc(repo)}/${kind}/${n}" target="_blank">${kind === 'pull' ? 'PR #' : 'issue #'}${n}</a>` : (kind === 'pull' ? 'PR #' : 'issue #') + n
+    const link = (kind, n) => repo ? `<a href="https://github.com/${esc(repo)}/${kind}/${n}" target="_blank">${kind === 'pull' ? 'PR #' : tr('issue #')}${n}</a>` : (kind === 'pull' ? 'PR #' : tr('issue #')) + n
     const forWhat = [a.pr ? link('pull', a.pr) : '', a.issue ? link('issues', a.issue) : ''].filter(Boolean).join(' · ') || '—'
     const added = new Date(a.time)
-    return `<aside class="af-drawer"><button class="x" data-act="afclose" title="Close (Esc)">✕</button>
+    return `<aside class="af-drawer"><button class="x" data-act="afclose" title="${tr('Close (Esc)', '关闭 (Esc)')}">✕</button>
       <div class="af-ph" style="clear:both">${ph}</div>
       <h2 class="tt">${esc(a.title)}</h2>
-      <span class="af-tagk" style="--c:${AK[a.kind][1]}">${a.kind}${afExt(a) ? ' · ' + esc(afExt(a)) : ''}</span>
-      <div class="af-kv"><span>Made by</span><span><i class="af-dot" style="background:${afBotC(a.bot)}"></i> ${esc(a.bot)}${a.station && a.station !== a.bot && a.station !== 'owner' ? ' · ' + esc(a.station) : ''}</span>
-        <span>For</span><span>${forWhat}</span>
-        <span>Milestone</span><span>${a.milestone ? esc(a.milestone) : '<span class="mu">none</span>'}</span>
-        <span>Added</span><span>${isNaN(added) ? '' : esc(added.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>
-        ${a.url ? `<span>Link</span><span class="mono">${esc(a.url)}</span>` : `<span>Size</span><span class="mono">${afSize(a.size) || '—'}</span><span>File</span><span class="mono">${esc(a.path || '')}</span>`}
-        ${a.note ? `<span>Note</span><span>${esc(a.note)}</span>` : ''}</div>
-      <div class="af-acts"><button class="btn wide" data-act="afgo" ${a.missing ? 'disabled' : ''}>${a.url ? 'Open link' : 'Open'}</button>
-        ${a.url ? `<button class="btn wide" data-act="afcopy">Copy link</button>` : `<button class="btn" data-act="afreveal" ${a.missing ? 'disabled' : ''}>Show in Finder</button><button class="btn" data-act="afcopy" ${a.file ? '' : 'disabled'}>Copy path</button>`}
-        <button class="btn wide danger" data-act="afdel1">Delete</button></div></aside>`
+      <span class="af-tagk" style="--c:${AK[a.kind][1]}">${esc(tr(a.kind))}${afExt(a) ? ' · ' + esc(afExt(a)) : ''}</span>
+      <div class="af-kv"><span>${tr('Made by', '创建者')}</span><span><i class="af-dot" style="background:${afBotC(a.bot)}"></i> ${esc(a.bot)}${a.station && a.station !== a.bot && a.station !== 'owner' ? ' · ' + esc(a.station) : ''}</span>
+        <span>${tr('For', '关联')}</span><span>${forWhat}</span>
+        <span>${tr('Milestone', '里程碑')}</span><span>${a.milestone ? esc(a.milestone) : `<span class="mu">${tr('none', '无')}</span>`}</span>
+        <span>${tr('Added', '添加时间')}</span><span>${isNaN(added) ? '' : esc(added.toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>
+        ${a.url ? `<span>${tr('Link', '链接')}</span><span class="mono">${esc(a.url)}</span>` : `<span>${tr('Size', '大小')}</span><span class="mono">${afSize(a.size) || '—'}</span><span>${tr('File')}</span><span class="mono">${esc(a.path || '')}</span>`}
+        ${a.note ? `<span>${tr('Note', '备注')}</span><span>${esc(a.note)}</span>` : ''}</div>
+      <div class="af-acts"><button class="btn wide" data-act="afgo" ${a.missing ? 'disabled' : ''}>${a.url ? tr('Open link', '打开链接') : tr('Open', '打开')}</button>
+        ${a.url ? `<button class="btn wide" data-act="afcopy">${tr('Copy link', '复制链接')}</button>` : `<button class="btn" data-act="afreveal" ${a.missing ? 'disabled' : ''}>${tr('Show in Finder', '在访达中显示')}</button><button class="btn" data-act="afcopy" ${a.file ? '' : 'disabled'}>${tr('Copy path', '复制路径')}</button>`}
+        <button class="btn wide danger" data-act="afdel1">${tr('Delete')}</button></div></aside>`
   }
   function filesView() {
     const v = A.data
     if (!v) {
+      if (A.err && !A.loading) return retry()
       if (!A.loading) setTimeout(() => loadArtifacts(false), 0)
-      return `<div class="pn"><div class="bd"><div class="mu">Reading the artifact store…</div><div class="skel"></div></div></div>`
+      return `<div class="pn"><div class="bd"><div class="mu">${tr('Reading the artifact store…', '正在读取产物库…')}</div><div class="skel"></div></div></div>`
     }
-    const pick = v.projects.length > 1 ? `<select data-act="afproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
-    if (v.missing) return panel('Artifacts' + (v.project ? ' · ' + esc(v.project) : ''), 'var(--tea)', pick + empty('Nothing in the artifact store yet',
-      `<p>Bots add what they make with <code>factory/bin/artifact.sh add &lt;file|url&gt;</code>: release builds, designs, images, reviews, pages and links. The store is <code>.git/factory/artifacts/</code> (the <code>bot-artifacts/1</code> file); Bot Metrics shows it here.</p>`))
+    const pick = v.projects.length > 1 ? `<select aria-label="${tr('Project')}" data-act="afproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
+    if (v.missing) return panel(tr('Artifacts') + (v.project ? ' · ' + esc(v.project) : ''), 'var(--tea)', pick + empty(tr('Nothing in the artifact store yet', '产物库暂无内容'),
+      `<p>${tr('Bots add builds, designs, images, reviews, pages and links with', '角色可用以下命令添加构建包、设计稿、图片、评审、页面和链接')} <code>factory/bin/artifact.sh add &lt;file|url&gt;</code> · ${tr('Store', '存放目录')} <code>.git/factory/artifacts/</code> (<code>bot-artifacts/1</code>)</p>`))
     const list = afVisible()
     const open = A.open && v.items.find((x) => x.id === A.open)
     const mss = [...new Set(v.items.map((a) => a.milestone || '(no milestone)'))].sort()
     const bots = [...new Set(v.items.map((a) => a.bot))].sort()
-    const sel = (act, val, opts, label) => `<select data-act="${act}" class="${val ? 'set' : ''}"><option value="">${label}</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+    const sel = (act, val, opts, label) => `<select aria-label="${esc(label)}" data-act="${act}" class="${val ? 'set' : ''}"><option value="">${label}</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+    const groupLabel = (day, item) => {
+      if (lang === 'en' || A.sort === 'big') return day
+      if (Object.hasOwn(ZH, day)) return tr(day)
+      const date = new Date(item.time)
+      return isNaN(date) ? day : date.toLocaleDateString(lang, { year: 'numeric', month: 'long' })
+    }
     const groups = []
-    if (A.sort === 'big') groups.push(['Largest first', list])
+    if (A.sort === 'big') groups.push([tr('Largest first'), list])
     else for (const a of list) { const g = groups[groups.length - 1]; if (g && g[0] === a.day) g[1].push(a); else groups.push([a.day, [a]]) }
     const selSize = A.sel ? v.items.filter((a) => A.sel.has(a.id)).reduce((s, a) => s + (a.path && !a.missing ? a.size : 0), 0) : 0
     const bytes = Object.entries(v.bytes).filter(([, b]) => b > 0)
+    const size = afSize(v.totalBytes) || '0 B'
     const main = `<div class="af-main">
-      <div class="af-top"><span class="sz">${v.total} item${v.total === 1 ? '' : 's'} · ${afSize(v.totalBytes) || '0 B'} on this Mac</span>${pick}<span class="sp" style="flex:1"></span>
-        <label class="af-search">⌕<input id="afq" type="search" placeholder="Search titles, issues, bots…" value="${esc(A.q)}"></label>
-        <button class="btn ${A.sel ? 'on' : ''}" data-act="afselect">${A.sel ? '✓ Selecting' : 'Select'}</button></div>
-      <div class="af-tabs"><button class="af-tab ${A.kind ? '' : 'on'}" style="--c:var(--tx2)" data-act="afkind" data-k="">All <b>${v.total}</b></button>${Object.entries(AK).map(([k, [l, c]]) => `<button class="af-tab ${A.kind === k ? 'on' : ''}" style="--c:${c}" data-act="afkind" data-k="${k}"><i></i>${l} <b>${v.counts[k] || 0}</b></button>`).join('')}</div>
-      <div class="af-filters">${sel('afms', A.ms, mss.map((m) => [m, m]), 'Milestone ▾')}${sel('afbot', A.bot, bots.map((b) => [b, b]), 'Bot ▾')}${sel('afwhen', A.when, [['today', 'Today'], ['week', 'Last 7 days'], ['month', 'Last 30 days']], 'Any time ▾')}
-        ${A.ms || A.bot || A.when || A.q ? '<button class="clr" data-act="afclear">Clear filters</button>' : ''}<span class="sp" style="flex:1"></span>${sel('afsort', A.sort === 'big' ? 'big' : '', [['big', 'Largest first']], 'Newest first ▾')}</div>
-      ${v.totalBytes ? `<div class="af-meter" data-tip="Space used on this Mac, by kind">${bytes.map(([k, b]) => `<i style="width:${(b / v.totalBytes) * 100}%;background:${AK[k][1]}" data-tip="${AK[k][0]}: ${afSize(b)}"></i>`).join('')}</div>
-        <div class="af-legend">${bytes.map(([k, b]) => `<span><i style="background:${AK[k][1]}"></i>${AK[k][0]} ${afSize(b)}</span>`).join('')}</div>` : ''}
-      ${list.length ? groups.map(([d, l]) => `<div class="af-day"><span>${esc(d)}</span><span class="mono">${l.length}</span></div><div class="af-grid">${l.map(afCard).join('')}</div>`).join('') : `<div class="mu" style="padding:30px 4px">Nothing matches. <button class="btn" data-act="afclear">Clear filters</button></div>`}
+      <div class="af-top"><span class="sz">${tr(`${v.total} ${v.total === 1 ? 'item' : 'items'} · ${size} on this Mac`, `${v.total} 项 · 本机占用 ${size}`)}</span>${pick}<span class="sp" style="flex:1"></span>
+        <label class="af-search">⌕<input id="afq" type="search" aria-label="${tr('Search artifacts', '搜索产物')}" placeholder="${tr('Search titles, issues, bots…', '搜索标题、议题、角色…')}" value="${esc(A.q)}"></label>
+        <button class="btn ${A.sel ? 'on' : ''}" data-act="afselect">${A.sel ? tr('✓ Selecting', '✓ 选择中') : tr('Select', '选择')}</button></div>
+      <div class="af-tabs"><button class="af-tab ${A.kind ? '' : 'on'}" style="--c:var(--tx2)" data-act="afkind" data-k="">${tr('All', '全部')} <b>${v.total}</b></button>${Object.entries(AK).map(([k, [l, c]]) => `<button class="af-tab ${A.kind === k ? 'on' : ''}" style="--c:${c}" data-act="afkind" data-k="${k}"><i></i>${tr(l)} <b>${v.counts[k] || 0}</b></button>`).join('')}</div>
+      <div class="af-filters">${sel('afms', A.ms, mss.map((m) => [m, m === '(no milestone)' ? tr(m) : m]), tr('Milestone ▾', '里程碑 ▾'))}${sel('afbot', A.bot, bots.map((b) => [b, b]), tr('Bot ▾', '角色 ▾'))}${sel('afwhen', A.when, [['today', tr('Today')], ['week', tr('Last 7 days', '近 7 天')], ['month', tr('Last 30 days', '近 30 天')]], tr('Any time ▾', '不限时间 ▾'))}
+        ${A.ms || A.bot || A.when || A.q ? `<button class="clr" data-act="afclear">${tr('Clear filters')}</button>` : ''}<span class="sp" style="flex:1"></span>${sel('afsort', A.sort === 'big' ? 'big' : '', [['big', tr('Largest first')]], tr('Newest first ▾', '最新优先 ▾'))}</div>
+      ${v.totalBytes ? `<div class="af-meter" data-tip="${tr('Space used on this Mac, by kind', '各类产物在本机占用的空间')}">${bytes.map(([k, b]) => `<i style="width:${(b / v.totalBytes) * 100}%;background:${AK[k][1]}" data-tip="${tr(AK[k][0])}: ${afSize(b)}"></i>`).join('')}</div>
+        <div class="af-legend">${bytes.map(([k, b]) => `<span><i style="background:${AK[k][1]}"></i>${tr(AK[k][0])} ${afSize(b)}</span>`).join('')}</div>` : ''}
+      ${list.length ? groups.map(([d, l]) => `<div class="af-day"><span>${esc(groupLabel(d, l[0]))}</span><span class="mono">${l.length}</span></div><div class="af-grid">${l.map(afCard).join('')}</div>`).join('') : `<div class="mu" style="padding:30px 4px">${tr('Nothing matches.', '没有匹配的产物。')} <button class="btn" data-act="afclear">${tr('Clear filters')}</button></div>`}
     </div>`
-    const bar = A.sel ? `<div class="af-selbar"><span><b>${A.sel.size}</b> selected${selSize ? ` · <span class="mono">${afSize(selSize)}</span>` : ''}</span><button class="btn all" data-act="afall">Select all in view</button><button class="btn" data-act="afselect">Cancel</button><button class="btn af-del" data-act="afdel" ${A.sel.size ? '' : 'disabled'}>Delete ${A.sel.size || ''}</button></div>` : ''
+    const bar = A.sel ? `<div class="af-selbar"><span><b>${A.sel.size}</b> ${tr('selected', '项已选')}${selSize ? ` · <span class="mono">${afSize(selSize)}</span>` : ''}</span><button class="btn all" data-act="afall">${tr('Select all in view', '全选当前结果')}</button><button class="btn" data-act="afselect">${tr('Cancel')}</button><button class="btn af-del" data-act="afdel" ${A.sel.size ? '' : 'disabled'}>${tr('Delete')} ${A.sel.size || ''}</button></div>` : ''
     const ids = A.confirm || []
     const cItems = ids.length ? v.items.filter((a) => ids.includes(a.id)) : []
     const cFiles = cItems.filter((a) => a.path && !a.missing), cSize = cFiles.reduce((s, a) => s + a.size, 0)
-    const modal = ids.length ? `<div class="af-modal" data-act="afcancel"><div class="bx" data-act="afstop"><h3>Delete ${ids.length} item${ids.length === 1 ? '' : 's'}?</h3>
-      <p>${cFiles.length ? `${cFiles.length} file${cFiles.length === 1 ? '' : 's'} (${afSize(cSize)}) move${cFiles.length === 1 ? 's' : ''} to the Trash, so you can still get ${cFiles.length === 1 ? 'it' : 'them'} back there.` : ''}${cItems.length > cFiles.length ? ` ${cItems.length - cFiles.length} link${cItems.length - cFiles.length === 1 ? '' : 's'} or missing file${cItems.length - cFiles.length === 1 ? '' : 's'} only leave${cItems.length - cFiles.length === 1 ? 's' : ''} the list.` : ''}</p>
-      <div class="row"><button class="btn" data-act="afcancel">Cancel</button><button class="btn af-del" data-act="afconfirm" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Deleting…' : 'Delete ' + ids.length}</button></div></div></div>` : ''
+    const files = cFiles.length, other = cItems.length - files
+    const warning = [
+      files && tr(`${files} file${files === 1 ? '' : 's'} (${afSize(cSize)}) move${files === 1 ? 's' : ''} to the Trash, so you can still get ${files === 1 ? 'it' : 'them'} back there.`,
+        `${files} 个文件（${afSize(cSize)}）将移到废纸篓，可从废纸篓恢复。`),
+      other && tr(`${other} link${other === 1 ? '' : 's'} or missing file${other === 1 ? '' : 's'} only leave${other === 1 ? 's' : ''} the list.`,
+        `${other} 个链接或缺失文件只从列表移除。`)
+    ].filter(Boolean).join(' ')
+    const modal = ids.length ? `<div class="af-modal" data-act="afcancel"><div class="bx" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" data-act="afstop"><h3 id="delete-title">${tr(`Delete ${ids.length} item${ids.length === 1 ? '' : 's'}?`, `确认删除 ${ids.length} 项？`)}</h3>
+      <p>${warning}</p>
+      <div class="row"><button class="btn" data-act="afcancel">${tr('Cancel')}</button><button class="btn af-del" data-act="afconfirm" ${A.busy ? 'disabled' : ''}>${A.busy ? tr('Deleting…', '正在删除…') : tr('Delete ', '删除 ') + ids.length}</button></div></div></div>` : ''
     if (open && !open.url) afPreview(open.id)
     setTimeout(afThumbs, 0)
     return `<div class="af-page ${open ? 'drawn' : ''}">${main}${open ? afDrawer(open) : ''}</div>${bar}${modal}${A.toast ? `<div class="af-toast">${esc(A.toast)}</div>` : ''}`
   }
   async function afCopy(text) {
-    try { await navigator.clipboard.writeText(text); afToast('Copied') } catch {
+    try { await navigator.clipboard.writeText(text); afToast(tr('Copied')) } catch {
       const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select()
-      let ok = false; try { ok = document.execCommand('copy') } catch {} t.remove(); afToast(ok ? 'Copied' : text)
+      let ok = false; try { ok = document.execCommand('copy') } catch {} t.remove(); afToast(ok ? tr('Copied') : text)
     }
   }
   async function afDelete() {
@@ -702,9 +841,9 @@
       if (ids.includes(A.open)) A.open = ''
       A.busy = false
       await loadArtifacts(false)
-      afToast(`Deleted ${r.deleted}${r.bytes ? ' · ' + afSize(r.bytes) + ' to the Trash' : ''}${r.failed.length ? ` · ${r.failed.length} could not be deleted` : ''}`)
+      afToast(lang === 'zh-CN' ? `已删除 ${r.deleted} 项${r.bytes ? ' · 已移到废纸篓 ' + afSize(r.bytes) : ''}${r.failed.length ? ` · ${r.failed.length} 项删除失败` : ''}` : `Deleted ${r.deleted}${r.bytes ? ' · ' + afSize(r.bytes) + ' to the Trash' : ''}${r.failed.length ? ` · ${r.failed.length} could not be deleted` : ''}`)
     } catch (e) {
-      A.busy = false; A.confirm = false; S.err = errText(e); render()
+      A.busy = false; A.confirm = false; A.err = errText(e); render()
     }
   }
   function afClick(a, el, e) {
@@ -724,8 +863,8 @@
     if (a === 'afstop') { e.stopPropagation(); return true }
     if (a === 'afconfirm') { e.stopPropagation(); afDelete(); return true }
     const it = A.data && A.data.items.find((x) => x.id === A.open)
-    if (a === 'afgo' && it) { call('artifacts.open', { project: A.project, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
-    if (a === 'afreveal' && it) { call('artifacts.reveal', { project: A.project, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
+    if (a === 'afgo' && it) { call('artifacts.open', { project: A.project, id: it.id }, 20000).catch((x) => { A.err = errText(x); render() }); return true }
+    if (a === 'afreveal' && it) { call('artifacts.reveal', { project: A.project, id: it.id }, 20000).catch((x) => { A.err = errText(x); render() }); return true }
     if (a === 'afcopy' && it) { afCopy(it.url || it.file || it.path); return true }
     return false
   }
@@ -741,6 +880,7 @@
     stopReplay()
     cstop()
     S.view = 'runs'
+    S.err = ''
     S.sessLoading = true
     S.sess = { id }
     render()
@@ -760,31 +900,33 @@
   // ---------- shell ----------
   function shell() {
     const chips = Object.entries(S.filter).filter(([, v]) => v).map(([k, v]) =>
-      `<span class="chip">${k === 'kind' ? 'Station' : k === 'bot' ? 'Bot' : 'Project'} <b>${esc(v)}</b><button data-act="unfilter" data-k="${k}" title="Clear">✕</button></span>`).join('')
-    const busy = S.view === 'canvas' ? C.loading : S.view === 'board' ? B.loading : S.view === 'files' ? A.loading : S.loading
+      `<span class="chip">${k === 'kind' ? tr('Station') : k === 'bot' ? tr('Bot') : tr('Project')} <b>${esc(k === 'kind' ? tr(v) : v)}</b><button data-act="unfilter" data-k="${k}" title="${tr('Clear', '清除')}" aria-label="${tr('Clear filter', '清除筛选')}">✕</button></span>`).join('')
+    const { loading: busy, err } = S.view === 'canvas' ? C : S.view === 'board' ? B : S.view === 'files' ? A : S
     const period = S.view === 'board' || S.view === 'files' ? '' : S.view === 'canvas'
-      ? `<div class="seg">${[[6, '6H'], [24, '24H'], [72, '3D'], [168, '7D']].map(([h, l]) => `<button data-act="hours" data-h="${h}" class="${C.hours === h ? 'on' : ''}">${l}</button>`).join('')}</div>`
-      : `<div class="seg">${[[1, '24 Hours'], [7, '7 Days'], [14, '14 Days']].map(([d, l]) => `<button data-act="days" data-d="${d}" class="${S.days === d ? 'on' : ''}">${l}</button>`).join('')}</div>`
-    return `<nav class="rail"><div class="logo">${ICON.logo}</div>${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}" data-tip="${l}">${ICON[k]}</button>`).join('')}</nav>
+      ? `<div class="seg">${[[6, tr('6H', '6 小时')], [24, tr('24H', '24 小时')], [72, tr('3D', '3 天')], [168, tr('7D', '7 天')]].map(([h, l]) => `<button data-act="hours" aria-pressed="${C.hours === h}" data-h="${h}" class="${C.hours === h ? 'on' : ''}">${l}</button>`).join('')}</div>`
+      : `<div class="seg">${[[1, tr('24 Hours', '24 小时')], [7, tr('7 Days', '7 天')], [14, tr('14 Days', '14 天')]].map(([d, l]) => `<button data-act="days" aria-pressed="${S.days === d}" data-d="${d}" class="${S.days === d ? 'on' : ''}">${l}</button>`).join('')}</div>`
+    return `<nav class="rail"><div class="logo">${ICON.logo}</div>${VIEWS.map(([k, l]) => `<button data-act="view" aria-pressed="${S.view === k}" data-v="${k}" class="${S.view === k ? 'on' : ''}" data-tip="${tr(l)}" aria-label="${tr(l)}">${ICON[k]}</button>`).join('')}</nav>
       <div class="main">
-        <div class="bar"><div class="title">${VIEWS.find((v) => v[0] === S.view)[1]} <small>Bot Metrics</small></div>${S.view === 'canvas' ? '' : chips}<div class="sp"></div>${period}
-          <button class="ib ${busy ? 'spin' : ''}" data-act="refresh" data-tip="Read the transcripts again (⇧R)">${ICON.refresh}</button></div>
-        <div class="tabs">${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <div class="scroll ${S.anim ? 'anim' : ''}" id="scroll">${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${body()}</div>
-        <div class="foot"><span class="pill">● LOCAL</span><span class="mono">${S.data && S.data.scan ? `${esc(S.data.from)} – ${esc(S.data.to)} · ${S.data.scan.files} transcripts · ${(S.data.scan.ms / 1000).toFixed(1)}s` : 'tokens only · nothing leaves this machine'}</span>
-          <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>o</kbd>optimize</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>m</kbd>milestones</span><span><kbd>a</kbd>artifacts</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
+        <div class="bar"><div class="title">${tr(VIEWS.find((v) => v[0] === S.view)[1])} <small>Bot Metrics</small></div>${S.view === 'canvas' ? '' : chips}<div class="sp"></div>${period}
+          <button class="btn language" id="language" data-act="language" aria-label="${tr('切换到简体中文', 'Switch to English')}" lang="${lang === 'en' ? 'zh-CN' : 'en'}">${tr('简体中文', 'English')}</button>
+          <button class="ib ${busy ? 'spin' : ''}" data-act="refresh" data-tip="${tr('Read the transcripts again (⇧R)', '重新扫描会话 (⇧R)')}" aria-label="${tr('Refresh', '刷新')}">${ICON.refresh}</button></div>
+        <div class="tabs">${VIEWS.map(([k, l]) => `<button data-act="view" aria-pressed="${S.view === k}" data-v="${k}" class="${S.view === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
+        <div class="scroll ${S.anim ? 'anim' : ''}" id="scroll">${languageError ? `<div class="err" role="alert">${esc(languageError)}</div>` : ''}${err ? `<div class="err" role="alert">${tr('Error', '操作失败')} · ${esc(tr(err))}</div>` : ''}${body()}</div>
+        <div class="foot"><span class="pill">● ${tr('LOCAL', '仅本机')}</span><span class="mono">${S.data && S.data.scan ? `${esc(S.data.from)} – ${esc(S.data.to)} · ${S.data.scan.files} ${tr('transcripts', '份记录')} · ${(S.data.scan.ms / 1000).toFixed(1)}${tr('s', ' 秒')}` : tr('tokens only · nothing leaves this machine', '用量数据仅在本机处理')}</span>
+          <span class="keys-hint"><span><kbd>1-3</kbd>${tr('period', '周期')}</span><span><kbd>u</kbd>${tr('usage', '概览')}</span><span><kbd>o</kbd>${tr('optimize', '优化')}</span><span><kbd>w</kbd>${tr('where', '明细')}</span><span><kbd>c</kbd>${tr('canvas', '画布')}</span><span><kbd>m</kbd>${tr('milestones', '里程碑')}</span><span><kbd>a</kbd>${tr('artifacts', '产物')}</span><span><kbd>r</kbd>${tr('runs', '会话')}</span><span><kbd>p</kbd>${tr('PRs')}</span><span><kbd>⇧R</kbd>${tr('refresh', '刷新')}</span></span></div>
       </div>`
   }
+  const retry = () => `<button class="btn" data-act="refresh">${tr('Try again', '重试')}</button>`
   function body() {
     const d = S.data
     if (S.view === 'canvas') return canvasView()
     if (S.view === 'board') return boardView()
     if (S.view === 'files') return filesView()
     if (!d) {
-      if (S.err) return '<button class="btn" data-act="refresh">Try again</button>'
-      return `<div class="pn"><div class="bd"><div class="mu">Reading the bots' transcripts… the first scan takes a few seconds.</div><div class="skel"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:56%"></div></div></div>`
+      if (S.err) return retry()
+      return `<div class="pn"><div class="bd"><div class="mu">${tr("Reading the bots' transcripts… the first scan takes a few seconds.", "正在读取会话记录，首次扫描需要几秒钟…")}</div><div class="skel"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:56%"></div></div></div>`
     }
-    if (!d.totals.sessions && S.view !== 'notes') return panel('No runs', 'var(--mu)', empty('No bot runs found', `<p>Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.</p>`))
+    if (!d.totals.sessions && S.view !== 'notes') return panel(tr('No runs', '暂无会话'), 'var(--mu)', empty(tr('No bot runs found', '暂无角色会话'), `<p>${tr(`Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.`, `从 <code>~/.claude/projects/*--orca-bots-*</code> 读取 Claude Code 记录，并统计在 <code>~/.orca/bots/&lt;bot&gt;</code> 中启动的 Codex 会话。请先运行一个角色，再刷新。`)}</p>`))
     switch (S.view) {
       case 'optimize': return optimizeView(d)
       case 'where': return whereView(d)
@@ -799,19 +941,22 @@
   function usageView(d) {
     const t = d.totals, w = d.where
     const out = (w.cats.find((c) => c.cat === 'Output') || {}).total || 0
-    let h = `<p class="lede">${S.days === 1 ? 'Today' : 'In ' + S.days + ' days'} the bots used <b>${fmt(t.total)}</b> tokens. <b>${p1(100 * w.rereadShare)}</b> of it was re-reading context they already had; new output was <b>${p1(pct(out, w.total))}</b>.</p>`
+    const avg = w.sessions ? Math.round(w.calls / w.sessions) : 0
+    let h = lang === 'zh-CN'
+      ? `<p class="lede">${S.days === 1 ? '今天' : '近 ' + S.days + ' 天'}共使用 <b>${fmt(t.total)}</b> 个词元，其中重读已有上下文占 <b>${p1(100 * w.rereadShare)}</b>，新生成的内容占 <b>${p1(pct(out, w.total))}</b>。</p>`
+      : `<p class="lede">${S.days === 1 ? 'Today' : 'In ' + S.days + ' days'} the bots used <b>${fmt(t.total)}</b> tokens. <b>${p1(100 * w.rereadShare)}</b> of it was re-reading context they already had; new output was <b>${p1(pct(out, w.total))}</b>.</p>`
     h += `<div class="kpis">
-      ${kpi('var(--org)', 'Tokens', fmt(t.total), delta(t.total, d.prev.total))}
-      ${kpi('var(--blu)', 'Calls', int(w.calls), `in ${int(t.sessions)} runs · ${w.sessions ? Math.round(w.calls / w.sessions) : 0}/run`)}
-      ${kpi('var(--grn)', 'Re-read', p1(100 * w.rereadShare), `first read ${fmt(w.total * (1 - w.rereadShare))}`)}
-      ${kpi('var(--pnk)', 'Start-up', fmt(w.startupAvg), 'context per run, every call')}
-      ${kpi('var(--red)', 'No work', fmt(t.noreplyTokens), `${int(t.noreplySessions)} runs ended NO_REPLY`)}
+      ${kpi('var(--org)', tr('Tokens'), fmt(t.total), delta(t.total, d.prev.total))}
+      ${kpi('var(--blu)', tr('Calls', '调用次数'), int(w.calls), tr(`in ${int(t.sessions)} runs · ${avg}/run`, `${int(t.sessions)} 次会话 · 次均 ${avg} 次`))}
+      ${kpi('var(--grn)', tr('Re-read', '重读占比'), p1(100 * w.rereadShare), `${tr('first read')} ${fmt(w.total * (1 - w.rereadShare))}`)}
+      ${kpi('var(--pnk)', tr('Start-up', '平均启动用量'), fmt(w.startupAvg), tr('context per run, every call', '每次调用均重读'))}
+      ${kpi('var(--red)', tr('No work', '空跑用量'), fmt(t.noreplyTokens), tr(`${int(t.noreplySessions)} runs ended NO_REPLY`, `${int(t.noreplySessions)} 次会话返回 NO_REPLY`))}
     </div>`
-    h += panel('Usage · timeline', 'var(--grn)', timeline(d), `${S.days === 1 ? 'hourly' : (d.series.step / 3600000) + 'h buckets'}`, true)
-    h += panel('Where tokens go', 'var(--tea)', whereTable(w, 7) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="where">All categories and what to change →</button></div>`)
-    h += `<div class="two">${panel('Top bots', 'var(--grn)', botsTable(d))}${panel('Top models', 'var(--pnk)', modelsTable(d))}</div><div class="gap"></div>`
-    h += panel('Top runs', 'var(--red)', runsTable(d.top.slice(0, 8)), 'click to replay')
-    if (w.insights.length) h += panel('Biggest savings', 'var(--yel)', savingsTable(w.insights.slice(0, 4)) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="optimize">Every idea with what to do →</button></div>`)
+    h += panel(tr('Usage · timeline', '用量趋势'), 'var(--grn)', timeline(d), `${S.days === 1 ? tr('hourly', '每小时') : (d.series.step / 3600000) + tr('h buckets', ' 小时一组')}`, true)
+    h += panel(tr('Where tokens go'), 'var(--tea)', whereTable(w, 7) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="where">${tr('All categories and what to change →', '所有分类和优化建议 →')}</button></div>`)
+    h += `<div class="two">${panel(tr('Top bots', '角色用量排行'), 'var(--grn)', botsTable(d))}${panel(tr('Top models', '模型用量排行'), 'var(--pnk)', modelsTable(d))}</div><div class="gap"></div>`
+    h += panel(tr('Top runs', '高用量会话'), 'var(--red)', runsTable(d.top.slice(0, 8)), tr('click to replay'))
+    if (w.insights.length) h += panel(tr('Biggest savings', '重点优化建议'), 'var(--yel)', savingsTable(ideas(w).slice(0, 4)) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="optimize">${tr('Every idea with what to do →', '全部优化建议 →')}</button></div>`)
     return h
   }
   const kpi = (c, l, v, s) => `<div class="kpi" style="--c:${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`
@@ -832,12 +977,12 @@
     }
     const bw = Math.max(2, (W / n) * 0.5)
     const bars = s.calls.map((v, i) => v ? `<rect x="${x(i) - bw / 2}" y="${H - (26 * v) / cmax}" width="${bw}" height="${(26 * v) / cmax}" rx="1.5" fill="var(--tea)" opacity=".75"/>` : '').join('')
-    const hits = s.tokens.map((v, i) => `<rect x="${x(i) - W / n / 2}" y="0" width="${W / n}" height="${H}" fill="transparent" data-tip="${esc(dt(s.from + i * s.step))}\n${fmt(v)} tokens · ${int(s.calls[i])} calls"/>`).join('')
+    const hits = s.tokens.map((v, i) => `<rect x="${x(i) - W / n / 2}" y="0" width="${W / n}" height="${H}" fill="transparent" data-tip="${esc(dt(s.from + i * s.step))}\n${tr(`${fmt(v)} tokens · ${int(s.calls[i])} calls`, `${int(v)} 个词元 · ${int(s.calls[i])} 次调用`)}"/>`).join('')
     const marks = d.markers.map((m) => {
       const t = new Date(m.day + 'T12:00:00').getTime()
       if (t < s.from || t > s.from + n * s.step) return ''
       const xi = ((t - s.from) / (n * s.step)) * W
-      return `<line x1="${xi}" x2="${xi}" y1="0" y2="${base}" stroke="var(--vio)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><rect x="${xi - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="Note ${esc(m.day)}\n${esc(m.label)}"/>`
+      return `<line x1="${xi}" x2="${xi}" y1="0" y2="${base}" stroke="var(--vio)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><rect x="${xi - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${tr('Note', '记录')} ${esc(m.day)}\n${esc(m.label)}"/>`
     }).join('')
     const peak = s.tokens.indexOf(max)
     const totCalls = s.calls.reduce((a, b) => a + b, 0)
@@ -849,12 +994,12 @@
         <path d="${line}" fill="none" stroke="var(--grn)" stroke-width="2" vector-effect="non-scaling-stroke"/>${bars}${marks}${hits}</svg>
         <div class="axis"><span>${lab(0)}</span><span>${lab(Math.floor(n / 3))}</span><span>${lab(Math.floor((2 * n) / 3))}</span><span>${lab(n - 1)}</span></div></div>
       <div class="stats">
-        <div><div class="l">Peak</div><div class="v">${fmt(max)}</div><div class="mu mono" style="font-size:10.5px">${esc(dt(s.from + peak * s.step))}</div></div>
-        <div><div class="l">Calls</div><div class="v w">${int(totCalls)}</div></div>
-        <div><div class="l">Last ${S.days === 1 ? 'hour' : 'bucket'}</div><div class="v">${fmt(s.tokens[n - 1])}</div></div>
-        <div><div class="l">Seen</div><div class="v w">${ago(s.lastCall)}</div></div>
-        <div><div class="l">Live now</div><div class="v ${s.live ? '' : 'w'}" style="${s.live ? 'color:var(--grn)' : ''}">${s.live ? s.live + ' running' : 'idle'}</div></div>
-        <div><div class="l">Per call</div><div class="v w">${fmt(d.where.total / Math.max(1, d.where.calls))}</div></div>
+        <div><div class="l">${tr('Peak', '峰值')}</div><div class="v">${fmt(max)}</div><div class="mu mono" style="font-size:10.5px">${esc(dt(s.from + peak * s.step))}</div></div>
+        <div><div class="l">${tr('Calls', '调用')}</div><div class="v w">${int(totCalls)}</div></div>
+        <div><div class="l">${S.days === 1 ? tr('Last hour', '最近一小时') : tr('Last bucket', '最近一组')}</div><div class="v">${fmt(s.tokens[n - 1])}</div></div>
+        <div><div class="l">${tr('Seen', '最近调用')}</div><div class="v w">${ago(s.lastCall)}</div></div>
+        <div><div class="l">${tr('Live now', '当前状态')}</div><div class="v ${s.live ? '' : 'w'}" style="${s.live ? 'color:var(--grn)' : ''}">${s.live ? s.live + tr(' running', ' 个运行中') : tr('idle', '空闲')}</div></div>
+        <div><div class="l">${tr('Per call', '平均每次调用')}</div><div class="v w">${fmt(d.where.total / Math.max(1, d.where.calls))}</div></div>
       </div></div>`
   }
 
@@ -863,87 +1008,164 @@
     const tiny = cats.filter((c) => c.total < w.total * 0.001)
     if (!limit && !S.small) cats = cats.filter((c) => !tiny.includes(c))
     if (limit) cats = cats.slice(0, limit)
-    let h = `<div class="tbl" style="--cols:minmax(150px,1.3fr) minmax(110px,1.6fr) minmax(70px,1fr) 76px 58px 54px;--ncols:minmax(120px,1.3fr) minmax(50px,1fr) 60px 48px"><div class="h"><span>Kind</span><span>Top items</span><span class="hide-n">Used</span><span class="num">Tokens</span><span class="num">Share</span><span class="num hide-n">Paid ×</span></div>`
+    let h = `<div class="tbl" style="--cols:minmax(150px,1.3fr) minmax(110px,1.6fr) minmax(70px,1fr) 76px 58px 54px;--ncols:minmax(0,1.3fr) minmax(0,1fr) 65px 44px"><div class="h"><span>${tr('Kind')}</span><span>${tr('Top items', '主要项目')}</span><span class="hide-n">${tr('Used', '用量构成')}</span><span class="num">${tr('Tokens')}</span><span class="num">${tr('Share', '占比')}</span><span class="num hide-n">${tr('Paid ×', '计费倍数')}</span></div>`
     for (const c of cats) {
       const open = !!S.open[c.cat]
       const times = c.fresh ? c.total / c.fresh : 0
-      const seg = c.keys.slice(0, 8).map((k, i) => `<i style="width:${pct(k.total, c.total)}%;background:${cc(c.cat)};opacity:${1 - i * 0.1}" data-tip="${esc(k.key)}\n${fmt(k.total)}"></i>`).join('')
+      const seg = c.keys.slice(0, 8).map((k, i) => `<i style="width:${pct(k.total, c.total)}%;background:${cc(c.cat)};opacity:${1 - i * 0.1}" data-tip="${esc(itemName(c.cat, k.key))}\n${fmt(k.total)}"></i>`).join('')
       h += `<div class="r click ${open ? 'open' : ''}" data-act="toggle" data-c="${esc(c.cat)}" style="--w:${pct(c.total, w.total)}%">
-        <span class="kind" data-tip="${esc(ABOUT[c.cat] || c.cat)}"><span class="chev">▶</span><i class="sw" style="background:${cc(c.cat)}"></i>${esc(c.cat)}</span>
-        <span class="s">${esc(c.keys.slice(0, 3).map((k) => (k.key === 'context' || k.key === 'summary' ? '—' : k.key)).join(' · '))}</span>
+        <span class="kind" data-tip="${esc(tr(ABOUT[c.cat], ABOUT_ZH[c.cat]) || tr(c.cat))}"><span class="chev">▶</span><i class="sw" style="background:${cc(c.cat)}"></i>${esc(tr(c.cat))}</span>
+        <span class="s">${esc(c.keys.slice(0, 3).map((k) => ((c.cat === 'Startup context' || c.cat === 'Compacted summary') ? '—' : itemName(c.cat, k.key))).join(' · '))}</span>
         <span class="hide-n"><span class="segbar">${seg}</span></span>
         <span class="num y">${fmt(c.total)}</span><span class="num">${p1(pct(c.total, w.total))}</span><span class="num s hide-n">${c.cat === 'Output' || !times ? '–' : (times >= 10 ? Math.round(times) : times.toFixed(1)) + '×'}</span></div>`
       if (open) for (const k of c.keys) {
         const kt = k.fresh ? k.total / k.fresh : 0
-        h += `<div class="r sub-r" style="--w:${pct(k.total, w.total)}%"><span>${esc(k.key)}</span><span class="s">first read ${fmt(k.fresh)}</span><span class="hide-n"></span>
+        h += `<div class="r sub-r" style="--w:${pct(k.total, w.total)}%"><span>${esc(itemName(c.cat, k.key))}</span><span class="s">${tr('first read')} ${fmt(k.fresh)}</span><span class="hide-n"></span>
           <span class="num y">${fmt(k.total)}</span><span class="num">${p1(pct(k.total, w.total))}</span><span class="num s hide-n">${kt ? (kt >= 10 ? Math.round(kt) : kt.toFixed(1)) + '×' : '–'}</span></div>`
       }
     }
-    if (!limit && tiny.length) h += `<div class="r click" data-act="small"><span class="mu" style="font-family:var(--sans)">${S.small ? 'Hide' : 'Show'} ${tiny.length} small categories (${fmt(tiny.reduce((a, c) => a + c.total, 0))})</span></div>`
+    if (!limit && tiny.length) h += `<div class="r click" data-act="small"><span class="mu" style="grid-column:1/-1;font-family:var(--sans)">${S.small ? tr('Hide', '隐藏') : tr('Show', '显示')} ${tiny.length} ${tr('small categories', '个低用量分类')} (${fmt(tiny.reduce((a, c) => a + c.total, 0))})</span></div>`
     return h + '</div>'
   }
 
   function botsTable(d) {
     const m = Math.max(...d.byBot.map((g) => g.total), 1)
     const su = new Map(d.where.startupByBot.map((b) => [b.key, b.avg]))
-    return `<div class="tbl" style="--cols:minmax(80px,1fr) 70px 64px 44px 64px"><div class="h"><span>Bot</span><span class="num">Tokens</span><span class="num">Avg/run</span><span class="num">Runs</span><span class="num">Start-up</span></div>
-      ${d.byBot.slice(0, 9).map((g) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%" data-tip="${esc(g.key)}: ${g.noreply} of ${g.sessions} runs found no work (${fmt(g.noreplyTokens)})\nclick to see only this bot">
-        <span style="display:flex;align-items:center;font-family:var(--sans);font-weight:600"><i class="sw" style="background:${botColor(g.key)};border-radius:50%"></i>${esc(g.key)}</span><span class="num y">${fmt(g.total)}</span><span class="num y">${fmt(g.avg)}</span><span class="num">${g.sessions}</span><span class="num s">${su.has(g.key) ? fmt(su.get(g.key)) : '–'}</span></div>`).join('')}</div>`
+    return `<div class="ranking tbl" style="--cols:minmax(0,1fr) 78px 68px 45px 68px"><div class="h"><span>${tr('Bot')}</span><span class="num">${tr('Tokens')}</span><span class="num opt">${tr('Avg/run')}</span><span class="num">${tr('Runs')}</span><span class="num opt">${tr('Start-up', '启动')}</span></div>
+      ${d.byBot.slice(0, 9).map((g) => {
+        const hint = tr(`${g.noreply} of ${g.sessions} runs found no work (${fmt(g.noreplyTokens)})\nClick to filter`, `${g.sessions} 次会话中空跑 ${g.noreply} 次（${fmt(g.noreplyTokens)} 个词元）\n点击筛选该角色`)
+        return `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%" data-tip="${esc(g.key)} · ${int(g.total)} ${tr('tokens')}\n${hint}">
+          <span class="bot"><i class="sw" style="background:${botColor(g.key)};border-radius:50%"></i><span>${esc(g.key)}</span></span><span class="num y">${fmt(g.total)}</span><span class="num opt">${fmt(g.avg)}</span><span class="num">${g.sessions}</span><span class="num s opt">${su.has(g.key) ? fmt(su.get(g.key)) : '–'}</span></div>`
+      }).join('')}</div>`
   }
   function modelsTable(d) {
     const m = Math.max(...d.byModel.map((g) => g.total), 1)
-    return `<div class="tbl" style="--cols:minmax(110px,1fr) 70px 60px 56px"><div class="h"><span>Model</span><span class="num">Tokens</span><span class="num">Output</span><span class="num">Calls</span></div>
-      ${d.byModel.slice(0, 9).map((g) => `<div class="r" style="--w:${pct(g.total, m)}%"><span>${esc(g.key)}</span><span class="num y">${fmt(g.total)}</span><span class="num">${fmt(g.out)}</span><span class="num">${int(g.calls)}</span></div>`).join('')}</div>`
+    return `<div class="tbl" style="--cols:minmax(0,1fr) 70px 64px 52px;--ncols:minmax(0,1fr) 62px 58px 44px"><div class="h"><span>${tr('Model', '模型')}</span><span class="num">${tr('Tokens')}</span><span class="num">${tr('Output', '输出')}</span><span class="num">${tr('Calls', '调用')}</span></div>
+      ${d.byModel.slice(0, 9).map((g) => `<div class="r" style="--w:${pct(g.total, m)}%"><span title="${esc(g.key)}">${esc(g.key)}</span><span class="num y">${fmt(g.total)}</span><span class="num">${fmt(g.out)}</span><span class="num">${int(g.calls)}</span></div>`).join('')}</div>`
   }
   function runsTable(top) {
     const m = Math.max(...top.map((t) => t.total), 1)
-    return `<div class="tbl" style="--cols:96px minmax(140px,1.4fr) minmax(90px,1fr) 52px 70px;--ncols:84px minmax(90px,1fr) 40px 58px"><div class="h"><span>Started</span><span>Bot · station</span><span class="hide-n">Where it went</span><span class="num">Calls</span><span class="num">Tokens</span></div>
+    return `<div class="tbl" style="--cols:96px minmax(140px,1.4fr) minmax(90px,1fr) 52px 70px;--ncols:76px minmax(0,1fr) 36px 62px"><div class="h"><span>${tr('Started', '开始时间')}</span><span>${tr('Bot · station', '角色 · 环节')}</span><span class="hide-n">${tr('Where it went')}</span><span class="num">${tr('Calls', '调用')}</span><span class="num">${tr('Tokens')}</span></div>
       ${top.map((t) => `<div class="r click" data-act="session" data-id="${esc(t.id)}" style="--w:${pct(t.total, m)}%">
-        <span class="s">${esc(dt(t.start))}</span><span style="font-family:var(--sans)"><b>${esc(t.bot)}</b> · ${esc(t.kind)}${t.pr ? `<span class="tag">#${t.pr}</span>` : ''}${t.noreply ? '<span class="tag warn">no work</span>' : ''}</span>
+        <span class="s">${esc(dt(t.start))}</span><span class="run-label" style="font-family:var(--sans)">${botSpan(t.bot)} · ${esc(tr(t.kind))}${t.pr ? `<span class="tag">#${t.pr}</span>` : ''}${t.noreply ? `<span class="tag warn">${tr('no work', '空跑')}</span>` : ''}</span>
         <span class="hide-n">${stack(t.cats, 10)}</span><span class="num">${int(t.calls)}</span><span class="num y">${fmt(t.total)}</span></div>`).join('')}</div>`
   }
   function savingsTable(list) {
-    return `<div class="tbl" style="--cols:minmax(200px,1fr) 66px 76px"><div class="h"><span>Change</span><span class="num">Now</span><span class="num">Save ≈</span></div>
+    return `<div class="tbl" style="--cols:minmax(0,1fr) 66px 76px"><div class="h"><span>${tr('Change')}</span><span class="num">${tr('Now', '当前')}</span><span class="num">${tr('Save ≈', '预计节省')}</span></div>
       ${list.map((i) => `<div class="r wrap click" data-act="view" data-v="optimize" style="--w:${pct(i.save, list[0].save) * 0.6}%">
         <span><span class="kind" style="color:var(--tx)"><i class="sw" style="background:${cc(i.cat)}"></i>${esc(i.title)}</span><div class="sub">${esc(i.detail)}</div></span>
         <span class="num">${fmt(i.now)}</span><span class="num g" style="font-weight:700">${fmt(i.save)}</span></div>`).join('')}</div>`
   }
 
   // ---------- optimize ----------
+  // The worker sends English advice. Use the same amounts, order and filter keys in either language.
+  const advice = {
+    startup: (i, w) => ({
+      title: '精简启动上下文',
+      detail: `每次调用都要重读平均 ${fmt(w.startupAvg)} 个词元的系统提示、工具清单、规则和任务，占总用量的 ${p1(pct(i.now, w.total))}。预计可精简两成。`,
+      steps: ['关闭角色用不到的 MCP 服务和技能。', '精简 AGENTS.md、CLAUDE.md 和角色设定，长篇说明可改用链接。', '只在提示中保留当前任务所需的信息，历史资料按需读取。']
+    }),
+    'startup-': (i, w) => {
+      const name = i.id.slice('startup-'.length)
+      const b = w.startupByBot.find((x) => x.key === name)
+      return {
+        title: `精简「${name}」的启动上下文`,
+        detail: `该角色的平均启动用量高于中位数，${b ? `${b.sessions} 次会话平均以 ${fmt(b.avg)} 个词元启动，` : ''}每次调用都要重读多出的内容。`,
+        steps: ['对照启动用量较低的角色，移除闲置的工具、MCP 服务和角色说明。', '将长篇参考资料单独存放，按需读取。']
+      }
+    },
+    lists: () => ({
+      title: '减少运行时加载的工具',
+      detail: '会话中新增的工具清单、MCP 说明和技能列表会留在上下文中，后续每次调用都会重读。',
+      steps: ['在用量明细中检查工具清单和 MCP 说明，关闭没有使用的服务和插件。', '按需加载工具，只列出当前任务需要的工具。']
+    }),
+    dumps: (i, w) => ({
+      title: '只输出需要的文件片段',
+      detail: `sed、cat、head 和 tail 的输出占总用量的 ${p1(pct(i.now, w.total))}，后续每次调用都会重读。`,
+      steps: ['先用 grep -n 定位行号，再打印附近几行。', '在操作手册或角色设定中注明只读取所需段落。', '只打印日志末尾或匹配的行。']
+    }),
+    gh: (i, w) => ({
+      title: '减少从 GitHub 读取的内容',
+      detail: `gh 返回的代码差异、议题正文和评论等占总用量的 ${p1(pct(i.now, w.total))}。`,
+      steps: ['配合 --json 和 --jq 只获取所需字段。', '先用 gh pr diff --name-only 列出文件，再看相关改动。', '把常用查询写成只输出摘要的脚本。']
+    }),
+    file: (i, w) => {
+      const file = w.files.find((f) => f.key === i.key)
+      return {
+        title: `拆分 ${i.key}`,
+        detail: `重读用量最高的是 ${i.key}，${file ? `首次读取 ${fmt(file.fresh)} 个词元，` : ''}累计消耗 ${fmt(i.now)} 个词元。`,
+        steps: ['按环节拆成多个文件，或在文件开头加一个简短的索引。', '告诉每个环节需要读取哪一段。']
+      }
+    },
+    thinking: () => ({
+      title: '降低推理强度',
+      detail: '模型的推理内容会被后续调用反复读取。',
+      steps: ['降低调度、发布和重复测试等常规任务的推理强度。', '为评审、架构设计和复杂开发任务保留高强度推理。']
+    }),
+    long: (i) => ({
+      title: '缩短会话',
+      detail: `单次会话超过 60 次调用后，后续调用额外读取了 ${fmt(i.now)} 个累积的上下文词元。`,
+      steps: ['每次会话只处理一件事，下一件事另开会话。', '用简短摘要将长对话交接给新会话。', '为每个环节设定调用次数上限。']
+    }),
+    compact: (i, w) => ({
+      title: '减少上下文压缩',
+      detail: `共发生 ${w.compactions} 次压缩，后续调用重读摘要占总用量的 ${p1(pct(i.now, w.total))}。`,
+      steps: ['把工作拆分到多个会话中。', '接近上限时用简短的交接说明开启新会话。']
+    }),
+    noreply: () => ({
+      title: '启动模型前先检查是否有任务',
+      detail: '这些会话以 NO_REPLY 结束，没有编辑、提交、评论或变更阶段，仍加载了完整的启动上下文。',
+      steps: ['用脚本先检查队列，没有任务就直接退出。', '降低运行频率，或仅在队列发生变化时运行。']
+    }),
+    lookaround: () => ({
+      title: '降低主动巡检（Look around）频率',
+      detail: 'Orca 的主动巡检没有找到可建议的事项，仍加载了完整的启动上下文。巡检由角色设置控制，脚本预检无法跳过。',
+      steps: ['在角色设置里关闭 Look around 或降低频率。', '只为经常提供有用建议的角色保留巡检。']
+    })
+  }
+  function ideas(w) {
+    if (lang === 'en') return w.insights
+    return w.insights.map((i) => {
+      const key = i.id.startsWith('startup-') ? 'startup-' : i.id
+      return Object.hasOwn(advice, key) ? { ...i, ...advice[key](i, w) } : i
+    })
+  }
+
   const EFF = { quick: ['Quick fix', 'var(--grn)'], medium: ['Some work', 'var(--yel)'], bigger: ['Bigger change', 'var(--org)'] }
   function optimizeView(d) {
-    const w = d.where, ins = w.insights
-    if (!ins.length) return panel('Optimize', 'var(--grn)', empty('Nothing big to cut', '<p>No saving idea is worth more than 0.3% of the tokens in this span.</p>'))
+    const w = d.where, ins = ideas(w)
+    if (!ins.length) return panel(tr('Optimize'), 'var(--grn)', empty(tr('Nothing big to cut', '暂无明显的优化空间'), tr('<p>No saving idea is worth more than 0.3% of the tokens in this span.</p>', '<p>这一时段内，各项建议预计节省的用量均未超过总量的 0.3%。</p>')))
     const save = ins.reduce((a, i) => a + i.save, 0)
-    const quick = ins.filter((i) => i.effort === 'quick').reduce((a, i) => a + i.save, 0)
-    const span = S.days === 1 ? 'today' : 'in ' + S.days + ' days'
+    const easy = ins.filter((i) => i.effort === 'quick')
+    const quick = easy.reduce((a, i) => a + i.save, 0)
+    const span = S.days === 1 ? tr('today', '今天') : tr('in ' + S.days + ' days', '近 ' + S.days + ' 天')
     // Ideas overlap (a long run also has a big start-up), so the total is capped and called rough.
     const cap = Math.min(save, w.total * 0.8)
     let h = `<div class="kpis">
-      ${kpi('var(--grn)', 'Could save', fmt(cap), `≈ ${p1(pct(cap, w.total))} of ${fmt(w.total)} ${span}`)}
-      ${kpi('var(--tea)', 'Quick fixes', fmt(Math.min(quick, cap)), `${ins.filter((i) => i.effort === 'quick').length} ideas, mostly settings and prompts`)}
-      ${kpi('var(--yel)', 'Biggest idea', fmt(ins[0].save), esc(ins[0].title))}
-      ${kpi('var(--blu)', 'Ideas', String(ins.length), 'ranked by tokens saved')}
+      ${kpi('var(--grn)', tr('Could save', '预计可节省'), fmt(cap), tr(`≈ ${p1(pct(cap, w.total))} of ${fmt(w.total)} ${span}`, `约占${span}用量（${fmt(w.total)}）的 ${p1(pct(cap, w.total))}`))}
+      ${kpi('var(--tea)', tr('Quick fixes', '快速调整'), fmt(Math.min(quick, cap)), tr(`${easy.length} ideas, mostly settings and prompts`, `${easy.length} 条建议，主要涉及设置与提示词`))}
+      ${kpi('var(--yel)', tr('Biggest idea', '最大单项节省'), fmt(ins[0].save), esc(ins[0].title))}
+      ${kpi('var(--blu)', tr('Ideas', '建议数'), String(ins.length), tr('ranked by tokens saved', '按预计节省量排序'))}
     </div>`
-    const gauge = ins.map((i) => `<i style="width:${pct(i.save, w.total)}%;background:${EFF[i.effort || 'medium'][1]};opacity:${0.95 - ins.indexOf(i) * 0.06}" data-tip="${esc(i.title)}\nsaves ≈ ${fmt(i.save)}"></i>`).join('')
-    h += panel('Where the savings are', 'var(--grn)', `<p class="bigline">Doing all of these would cut roughly <b>${fmt(cap)}</b> tokens ${span}. Start with the quick fixes: they are settings, prompts and small scripts.</p>
+    const gauge = ins.map((i) => `<i style="width:${pct(i.save, w.total)}%;background:${EFF[i.effort || 'medium'][1]};opacity:${0.95 - ins.indexOf(i) * 0.06}" data-tip="${esc(i.title)}\n${tr('saves ≈', '预计节省')} ${fmt(i.save)}"></i>`).join('')
+    h += panel(tr('Where the savings are', '可节省的用量'), 'var(--grn)', `<p class="bigline">${tr(`Doing all of these would cut roughly <b>${fmt(cap)}</b> tokens ${span}. Start with the quick fixes: they are settings, prompts and small scripts.`, `按${span}的用量估算，合计可节省约 <b>${fmt(cap)}</b> 个词元。建议先调整设置、提示词和小脚本。`)}</p>
       <div class="gauge">${gauge}<i style="flex:1;background:transparent"></i></div>
-      <div class="legend"><span><i class="sw" style="background:var(--grn)"></i>Quick fix</span><span><i class="sw" style="background:var(--yel)"></i>Some work</span><span><i class="sw" style="background:var(--org)"></i>Bigger change</span><span class="mu">bar = all tokens ${span}</span></div>`, 'rough estimates · ideas overlap', true)
+      <div class="legend"><span><i class="sw" style="background:var(--grn)"></i>${tr('Quick fix')}</span><span><i class="sw" style="background:var(--yel)"></i>${tr('Some work')}</span><span><i class="sw" style="background:var(--org)"></i>${tr('Bigger change')}</span><span class="mu">${tr(`bar = all tokens ${span}`, `整条代表${span}的总用量`)}</span></div>`, tr('rough estimates · ideas overlap', '粗略估算，各项可能重叠'), true)
     h += `<div class="ideas">${ins.map((i, n) => ideaCard(i, n, w.total)).join('')}</div>`
     h += didItWork(d)
     return h
   }
   function ideaCard(i, n, tot) {
     const [lab, col] = EFF[i.effort || 'medium']
-    const bots = (i.bots || []).slice(0, 4).map(([b, v]) => `<span class="who" data-act="filter" data-k="bot" data-v="${esc(b)}" data-tip="${esc(b)} pays ${fmt(v)} of this\nclick to see only ${esc(b)}"><i style="background:${botColor(b)}">${esc(initials(b))}</i>${esc(b)} <b>${fmt(v)}</b></span>`).join('')
-    const sts = (i.stations || []).slice(0, 3).map(([k, v]) => `<span class="who st" data-act="filter" data-k="kind" data-v="${esc(k)}" data-tip="station ${esc(k)}: ${fmt(v)}">${esc(k)} <b>${fmt(v)}</b></span>`).join('')
+    const bots = (i.bots || []).slice(0, 4).map(([b, v]) => `<span class="who" data-act="filter" data-k="bot" data-v="${esc(b)}" data-tip="${esc(b)} · ${int(v)} ${tr('tokens')}\n${tr('Click to filter', '点击筛选该角色')}"><i style="background:${botColor(b)}">${esc(initials(b))}</i>${botSpan(b)} <b>${fmt(v)}</b></span>`).join('')
+    const sts = (i.stations || []).slice(0, 3).map(([k, v]) => `<span class="who st" data-act="filter" data-k="kind" data-v="${esc(k)}" data-tip="${tr('Station')} · ${esc(tr(k))} · ${fmt(v)}">${esc(tr(k))} <b>${fmt(v)}</b></span>`).join('')
     const see = i.id === 'noreply' || i.id === 'long' ? `data-act="view" data-v="runs"` : i.cat ? `data-act="gocat" data-c="${esc(i.cat)}"` : ''
     return `<article class="idea" style="--c:${col}">
-      <div class="top"><span class="rank">${String(n + 1).padStart(2, '0')}</span><h3>${esc(i.title)}<div style="margin-top:6px"><span class="eff" style="color:${col}">${lab}</span></div></h3>
-        <div class="save"><b>−${fmt(i.save)}</b><span>of ${fmt(i.now)} now · ${p1(pct(i.save, tot))}</span></div></div>
+      <div class="top"><span class="rank">${String(n + 1).padStart(2, '0')}</span><h3>${esc(i.title)}<div style="margin-top:6px"><span class="eff" style="color:${col}">${tr(lab)}</span></div></h3>
+        <div class="save"><b>−${fmt(i.save)}</b><span>${tr(`of ${fmt(i.now)} now · ${p1(pct(i.save, tot))}`, `当前 ${fmt(i.now)} · 占总量 ${p1(pct(i.save, tot))}`)}</span></div></div>
       <p>${esc(i.detail)}</p>
       ${i.steps && i.steps.length ? `<ol>${i.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
-      <div class="meta">${bots}${sts}${see ? `<button class="linkb" ${see}>See the tokens →</button>` : ''}</div></article>`
+      <div class="meta">${bots}${sts}${see ? `<button class="linkb" ${see}>${tr('See the tokens →', '查看用量 →')}</button>` : ''}</div></article>`
   }
   function didItWork(d) {
     const days = new Map(d.byDay.map((g) => [g.key, g]))
@@ -957,11 +1179,11 @@
       const early = dayAdd(m.day, 1) > d.to
       const ch = before && after && !early ? pct(after - before, before) : null
       return `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><span class="num">${before == null ? '–' : fmt(before)}</span><span class="num">${after == null ? '–' : fmt(after)}</span>
-        <span class="num" style="font-weight:700;color:${ch == null ? 'var(--mu)' : ch < 0 ? 'var(--grn)' : 'var(--red)'}">${early ? 'too early' : ch == null ? 'not enough days' : (ch < 0 ? '▼ ' : '▲ ') + Math.abs(ch).toFixed(0) + '%'}</span></div>`
+        <span class="num" style="font-weight:700;color:${ch == null ? 'var(--mu)' : ch < 0 ? 'var(--grn)' : 'var(--red)'}">${early ? tr('too early', '尚早') : ch == null ? tr('not enough days', '数据不足') : (ch < 0 ? '▼ ' : '▲ ') + Math.abs(ch).toFixed(0) + '%'}</span></div>`
     }).join('')
-    return panel('Did it work?', 'var(--vio)', d.markers.length
-      ? `<div class="tbl" style="--cols:96px minmax(140px,1fr) 80px 80px 120px;--ncols:84px minmax(90px,1fr) 60px 60px 90px"><div class="h"><span>Day</span><span>Change</span><span class="num">Before</span><span class="num">After</span><span class="num">Per run</span></div>${rows}</div>`
-      : `<div class="bd"><p class="mu" style="margin:0">When you make one of these changes, add a line in <button class="linkb" style="margin:0" data-act="view" data-v="notes">Notes</button>. This table then compares tokens per run in the 3 days before and after it.</p></div>`, 'tokens per run, 3 days before vs. 3 days from the change')
+    return panel(tr('Did it work?', '优化效果'), 'var(--vio)', d.markers.length
+      ? `<div class="tbl" style="--cols:96px minmax(140px,1fr) 80px 80px 120px;--ncols:72px minmax(0,1fr) 48px 48px 56px"><div class="h"><span>${tr('Day', '日期')}</span><span>${tr('Change')}</span><span class="num">${tr('Before', '变更前')}</span><span class="num">${tr('After', '变更后')}</span><span class="num">${tr('Per run', '单次会话')}</span></div>${rows}</div>`
+      : `<div class="bd"><p class="mu" style="margin:0">${tr(`When you make one of these changes, add a line in <button class="linkb" style="margin:0" data-act="view" data-v="notes">Notes</button>. This table then compares tokens per run in the 3 days before and after it.`, `实施建议后，请在<button class="linkb" style="margin:0" data-act="view" data-v="notes">变更记录</button>中记一笔。这里会比较变更前后各 3 天的平均会话用量。`)}</p></div>`, tr('tokens per run, 3 days before vs. 3 days from the change', '单次会话用量，比较变更前 3 天与变更日起 3 天'))
   }
   function dayAdd(day, k) {
     const t = new Date(day + 'T12:00:00')
@@ -972,19 +1194,19 @@
   // ---------- where ----------
   function whereView(d) {
     const w = d.where
-    let h = panel('Context make-up', 'var(--blu)', `${stack(Object.fromEntries(w.cats.map((c) => [c.cat, c.total])), 20)}
-      <div class="legend">${w.cats.filter((c) => c.total > w.total * 0.002).map((c) => `<span data-act="toggle" data-c="${esc(c.cat)}"><i class="sw" style="background:${cc(c.cat)}"></i>${esc(c.cat)}<b>${p1(pct(c.total, w.total))}</b></span>`).join('')}</div>`, `${fmt(w.total)} tokens · ${int(w.calls)} calls`, true)
-    h += panel('By category', 'var(--tea)', whereTable(w, 0), 'click a row to see what it holds · Paid × = total ÷ first read')
-    if (w.insights.length) h += panel('What to change', 'var(--yel)', savingsTable(w.insights), 'rough estimates, to rank where to look')
+    let h = panel(tr('Context make-up', '上下文构成'), 'var(--blu)', `${stack(Object.fromEntries(w.cats.map((c) => [c.cat, c.total])), 20)}
+      <div class="legend">${w.cats.filter((c) => c.total > w.total * 0.002).map((c) => `<span data-act="toggle" data-c="${esc(c.cat)}"><i class="sw" style="background:${cc(c.cat)}"></i>${esc(tr(c.cat))}<b>${p1(pct(c.total, w.total))}</b></span>`).join('')}</div>`, tr(`${fmt(w.total)} tokens · ${int(d.totals.calls)} calls`, `${fmt(w.total)} 个词元 · ${int(d.totals.calls)} 次调用`), true)
+    h += panel(tr('By category', '分类明细'), 'var(--tea)', whereTable(w, 0), tr('click a row to see what it holds · Paid × = total ÷ first read', '点击行展开，计费倍数 = 总用量 ÷ 首次读取量'))
+    if (w.insights.length) h += panel(tr('What to change', '优化建议'), 'var(--yel)', savingsTable(ideas(w)), tr('rough estimates, to rank where to look', '按预计节省量排序，仅供参考'))
     const two = []
     if (w.startupByBot.length) {
       const m = Math.max(...w.startupByBot.map((b) => b.avg), 1)
-      two.push(panel('Start-up context by bot', 'var(--blu)', `<div class="tbl" style="--cols:1fr 54px 70px"><div class="h"><span>Bot</span><span class="num">Runs</span><span class="num">Avg</span></div>
-        ${w.startupByBot.slice(0, 10).map((b) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(b.key)}" style="--w:${pct(b.avg, m)}%"><span>${esc(b.key)}</span><span class="num">${b.sessions}</span><span class="num y">${fmt(b.avg)}</span></div>`).join('')}</div>`))
+      two.push(panel(tr('Start-up context by bot', '各角色的启动上下文'), 'var(--blu)', `<div class="tbl" style="--cols:1fr 54px 70px"><div class="h"><span>${tr('Bot')}</span><span class="num">${tr('Runs')}</span><span class="num">${tr('Avg', '平均值')}</span></div>
+        ${w.startupByBot.slice(0, 10).map((b) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(b.key)}" style="--w:${pct(b.avg, m)}%">${botSpan(b.key)}<span class="num">${b.sessions}</span><span class="num y">${fmt(b.avg)}</span></div>`).join('')}</div>`))
     }
     if (w.files.length) {
       const m = Math.max(...w.files.map((f) => f.total), 1)
-      two.push(panel('Most re-read files', 'var(--grn)', `<div class="tbl" style="--cols:1fr 64px 70px"><div class="h"><span>File</span><span class="num">Read</span><span class="num">Paid</span></div>
+      two.push(panel(tr('Most re-read files', '重读用量最高的文件'), 'var(--grn)', `<div class="tbl" style="--cols:1fr 64px 70px"><div class="h"><span>${tr('File')}</span><span class="num">${tr('Read')}</span><span class="num">${tr('Paid')}</span></div>
         ${w.files.slice(0, 10).map((f) => `<div class="r" style="--w:${pct(f.total, m)}%"><span>${esc(f.key)}</span><span class="num s">${fmt(f.fresh)}</span><span class="num y">${fmt(f.total)}</span></div>`).join('')}</div>`))
     }
     if (two.length) h += `<div class="two">${two.join('')}</div>`
@@ -993,12 +1215,12 @@
 
   // ---------- runs + replay ----------
   function runsView(d) {
-    if (!d.top.length) return panel('Runs', 'var(--red)', empty('No runs in this span', ''))
+    if (!d.top.length) return panel(tr('Runs'), 'var(--red)', empty(tr('No runs in this span', '所选时段暂无会话'), ''))
     const kinds = d.byKind.filter((g) => g.total > 0)
     const m = Math.max(...kinds.map((g) => g.total), 1)
-    return panel('Most expensive runs', 'var(--red)', runsTable(d.top), 'click one to replay it call by call') +
-      panel('Cost by station', 'var(--org)', `<div class="tbl" style="--cols:minmax(120px,1fr) minmax(90px,1.4fr) 44px 70px 74px;--ncols:minmax(90px,1fr) 36px 58px 62px"><div class="h"><span>Station</span><span class="hide-n">Where it went</span><span class="num">Runs</span><span class="num">Avg/run</span><span class="num">Tokens</span></div>
-        ${kinds.map((g) => `<div class="r click" data-act="filter" data-k="kind" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%"><span style="font-family:var(--sans)">${esc(g.key)}</span><span class="hide-n">${stack(g.cats, 10)}</span><span class="num">${g.sessions}</span><span class="num">${fmt(g.avg)}</span><span class="num y">${fmt(g.total)}</span></div>`).join('')}</div>`)
+    return panel(tr('Most expensive runs', '用量最高的会话'), 'var(--red)', runsTable(d.top), tr('click one to replay it call by call', '点击逐次回放调用')) +
+      panel(tr('Cost by station', '各环节用量'), 'var(--org)', `<div class="tbl" style="--cols:minmax(120px,1fr) minmax(90px,1.4fr) 44px 70px 74px;--ncols:minmax(0,1fr) 36px 58px 62px"><div class="h"><span>${tr('Station')}</span><span class="hide-n">${tr('Where it went')}</span><span class="num">${tr('Runs')}</span><span class="num">${tr('Avg/run')}</span><span class="num">${tr('Tokens')}</span></div>
+        ${kinds.map((g) => `<div class="r click" data-act="filter" data-k="kind" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%"><span style="font-family:var(--sans)">${esc(tr(g.key))}</span><span class="hide-n">${stack(g.cats, 10)}</span><span class="num">${g.sessions}</span><span class="num">${fmt(g.avg)}</span><span class="num y">${fmt(g.total)}</span></div>`).join('')}</div>`)
   }
   function composition(steps) {
     const out = []
@@ -1015,7 +1237,8 @@
   }
   function replay() {
     const s = S.sess
-    if (S.sessLoading || !s || !s.steps) return `<button class="back" data-act="unsession">← All runs</button><div class="pn"><div class="bd"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
+    if (S.sessLoading || !s || !s.steps) return `<button class="back" data-act="unsession">${tr('← All runs')}</button><div class="pn"><div class="bd"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
+    if (!s.steps.length) return `<button class="back" data-act="unsession">${tr('← All runs')}</button>` + empty(s.bot, tr('No replay data for this run.', '此会话暂无回放数据。'))
     const steps = s.steps, n = steps.length, comp = composition(steps)
     const maxCtx = Math.max(...steps.map((x) => x.ctx), 1)
     const W = Math.max(300, n * 6), H = 200, bw = W / n
@@ -1036,18 +1259,18 @@
     for (let i = 0; i <= S.at && i < n; i++) paid += steps[i].ctx + steps[i].out
     const st = steps[S.at] || steps[n - 1]
     const keys = s.keys.slice(0, 14), km = Math.max(...keys.map((k) => k.total), 1)
-    return `<button class="back" data-act="unsession">← All runs</button>
-      <div class="kpis">${kpi(botColor(s.bot), 'Run', esc(s.bot), `${esc(s.kind)}${s.pr ? ' · PR #' + s.pr : ''} · ${esc(s.model)}`)}${kpi('var(--org)', 'Run cost', fmt(s.total), `${int(s.calls)} calls · ${fmt(s.total / Math.max(1, s.calls))}/call`)}${kpi('var(--grn)', 'Paid so far', fmt(paid), `call ${S.at + 1} of ${n}`)}${kpi('var(--blu)', 'Context now', fmt(st.ctx), `start-up ${fmt(s.startup)} · max ${fmt(maxCtx)}`)}</div>
-      ${panel('Replay · context per call', 'var(--org)', `<div class="rp"><svg id="rp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${cur}</svg>
-        <div class="ctl"><button class="play" data-act="play">${S.playing ? '❚❚' : '▶'}</button><span class="mu">Each bar is one model call; its height is the context it re-read${s.compactions ? '; dashed lines are compactions' : ''}. Hover to inspect.</span></div>
-        <div class="callinfo">${callInfo(st, S.at)}</div>${s.stepsCut ? `<div class="mu" style="font-size:11.5px">First ${n} of ${int(s.calls)} calls.</div>` : ''}</div>`, `${dt(s.start)} · ${s.compactions} compactions`, true)}
-      ${panel('What this run paid for', 'var(--tea)', `<div class="tbl" style="--cols:minmax(160px,1.4fr) 70px 70px"><div class="h"><span>Item</span><span class="num">Read</span><span class="num">Paid</span></div>
-        ${keys.map((k) => `<div class="r" style="--w:${pct(k.total, km)}%"><span class="kind" style="font-weight:500"><i class="sw" style="background:${cc(k.cat)}"></i>${esc(k.cat)} ·&nbsp;<b>${esc(k.key)}</b></span><span class="num s">${fmt(k.fresh)}</span><span class="num y">${fmt(k.total)}</span></div>`).join('')}</div>`)}`
+    return `<button class="back" data-act="unsession">${tr('← All runs')}</button>
+      <div class="kpis">${kpi(botColor(s.bot), tr('Run', '角色'), botSpan(s.bot), `${esc(tr(s.kind))}${s.pr ? ' · PR #' + s.pr : ''} · ${esc(s.model)}`)}${kpi('var(--org)', tr('Run cost', '会话用量'), fmt(s.total), tr(`${int(s.calls)} calls · ${fmt(s.total / Math.max(1, s.calls))}/call`, `${int(s.calls)} 次调用 · 平均 ${fmt(s.total / Math.max(1, s.calls))} 个词元`))}${kpi('var(--grn)', tr('Paid so far', '已累计消耗'), fmt(paid), tr(`call ${S.at + 1} of ${n}`, `第 ${S.at + 1} / ${n} 次调用`))}${kpi('var(--blu)', tr('Context now', '当前上下文'), fmt(st.ctx), tr(`start-up ${fmt(s.startup)} · max ${fmt(maxCtx)}`, `启动 ${fmt(s.startup)} · 峰值 ${fmt(maxCtx)}`))}</div>
+      ${panel(tr('Replay · context per call', '回放 · 每次调用的上下文'), 'var(--org)', `<div class="rp"><svg id="rp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${cur}</svg>
+        <div class="ctl"><button class="play" data-act="play" aria-label="${S.playing ? tr('Pause') : tr('Play')}">${S.playing ? '❚❚' : '▶'}</button><span class="mu">${tr(`Each bar is one model call; its height is the context it re-read${s.compactions ? '; dashed lines are compactions' : ''}. Hover to inspect.`, `每根柱子代表一次模型调用，高度表示重读的上下文大小${s.compactions ? '，虚线表示上下文压缩' : ''}。悬停可查看详情。`)}</span></div>
+        <div class="callinfo">${callInfo(st, S.at)}</div>${s.stepsCut ? `<div class="mu" style="font-size:11.5px">${tr(`First ${n} of ${int(s.calls)} calls.`, `共 ${int(s.calls)} 次调用，展示前 ${n} 次。`)}</div>` : ''}</div>`, `${dt(s.start)} · ${tr(`${s.compactions} compactions`, `压缩 ${s.compactions} 次`)}`, true)}
+      ${panel(tr('What this run paid for', '会话用量明细'), 'var(--tea)', `<div class="tbl" style="--cols:minmax(0,1.4fr) 70px 70px"><div class="h"><span>${tr('Item', '项目')}</span><span class="num">${tr('Read')}</span><span class="num">${tr('Paid')}</span></div>
+        ${keys.map((k) => `<div class="r" style="--w:${pct(k.total, km)}%"><span class="kind" style="font-weight:500"><i class="sw" style="background:${cc(k.cat)}"></i>${esc(tr(k.cat))} ·&nbsp;<b>${esc(itemName(k.cat, k.key))}</b></span><span class="num s">${fmt(k.fresh)}</span><span class="num y">${fmt(k.total)}</span></div>`).join('')}</div>`)}`
   }
   function callInfo(st, i) {
     if (!st) return ''
-    const adds = st.add.map(([ci, key, tok]) => { const c = order()[ci]; return `<span><i class="sw" style="background:${cc(c)}"></i>${esc(key === 'context' || key === 'summary' ? c : key)}&nbsp;<span class="mu">+${fmt(tok)}</span></span>` }).join('')
-    return `<b class="mono" style="color:var(--org)">CALL ${i + 1}</b> <span class="mu mono">· ${hm(st.t)} · context ${fmt(st.ctx)} · wrote ${fmt(st.out)}${st.seg && i > 0 ? ' · after compaction' : ''}</span><div class="adds">${adds || '<span class="mu">nothing new since the last call</span>'}</div>`
+    const adds = st.add.map(([ci, key, tok]) => { const c = order()[ci]; return `<span><i class="sw" style="background:${cc(c)}"></i>${esc(c === 'Startup context' || c === 'Compacted summary' ? tr(c) : itemName(c, key))}&nbsp;<span class="mu">+${fmt(tok)}</span></span>` }).join('')
+    return `<b class="mono" style="color:var(--org)">${tr(`CALL ${i + 1}`, `第 ${i + 1} 次调用`)}</b> <span class="mu mono">· ${hm(st.t)} · ${tr(`context ${fmt(st.ctx)} · wrote ${fmt(st.out)}`, `上下文 ${fmt(st.ctx)} · 输出 ${fmt(st.out)}`)}${st.seg && i > 0 ? tr(' · after compaction', ' · 压缩后') : ''}</span><div class="adds">${adds || `<span class="mu">${tr('nothing new since the last call', '本次调用没有新增内容')}</span>`}</div>`
   }
   function playReplay() {
     if (S.playing) return stopReplay()
@@ -1072,12 +1295,12 @@
   // ---------- PRs ----------
   function prsView(d) {
     let h = ''
-    if (d.flows.length) h += `<div class="kpis">${d.flows.map((f) => kpi('var(--tea)', esc(f.project), f.tokensPerMerged ? fmt(f.tokensPerMerged) : '–', `per merged PR · ${f.merged} merged · ${f.leadMedianH == null ? '–' : f.leadMedianH.toFixed(1) + 'h'} median`)).join('')}</div>`
-    if (!d.prs.length) return h + panel('PR cost', 'var(--tea)', empty('No PR costs yet', `<p>A run is tied to a PR through the factory run log (<code>.git/factory/runs.jsonl</code>, with the run's worktree in <code>ws</code>) or through the PR numbers its own commands mention (marked ~).</p>`))
+    if (d.flows.length) h += `<div class="kpis">${d.flows.map((f) => kpi('var(--tea)', esc(f.project), f.tokensPerMerged ? fmt(f.tokensPerMerged) : '–', tr(`per merged PR · ${f.merged} merged · ${f.leadMedianH == null ? '–' : f.leadMedianH.toFixed(1) + 'h'} median`, `平均每个合并请求 · 已合并 ${f.merged} 个 · 中位耗时 ${f.leadMedianH == null ? '–' : f.leadMedianH.toFixed(1) + ' 小时'}`))).join('')}</div>`
+    if (!d.prs.length) return h + panel(tr('PR cost'), 'var(--tea)', empty(tr('No PR costs yet', '尚无合并请求用量'), `<p>${tr(`A run is tied to a PR through the factory run log (<code>.git/factory/runs.jsonl</code>, with the run's worktree in <code>ws</code>) or through the PR numbers its own commands mention (marked ~).`, `通过 <code>.git/factory/runs.jsonl</code> 的 <code>ws</code> 工作树字段关联会话和 PR。根据命令中的 PR 编号推断时标记为 ~。`)}</p>`))
     const m = Math.max(...d.prs.map((p) => p.total), 1)
-    return h + panel('PR cost', 'var(--tea)', `<div class="tbl" style="--cols:minmax(110px,1fr) minmax(90px,1.4fr) 40px 50px 70px 76px;--ncols:minmax(80px,1fr) 34px 38px 60px 62px"><div class="h"><span>PR</span><span class="hide-n">Where it went</span><span class="num">Runs</span><span class="num">Back</span><span>State</span><span class="num">Tokens</span></div>
-      ${d.prs.map((p) => `<div class="r" style="--w:${pct(p.total, m)}%"><span>${esc(p.project)}#${p.pr}${p.exact ? '' : ' <span class="s" data-tip="Estimated from the runs\' own commands">~</span>'}</span><span class="hide-n">${stack(p.cats, 10)}</span>
-        <span class="num">${p.sessions}</span><span class="num ${p.sentBack ? 'y' : 's'}">${p.sentBack || '–'}</span><span>${p.state ? `<span class="tag ok" style="margin:0">${esc(p.state)}</span>` : '<span class="tag" style="margin:0">open</span>'}</span><span class="num y">${fmt(p.total)}</span></div>`).join('')}</div>`, 'each run counted in full')
+    return h + panel(tr('PR cost'), 'var(--tea)', `<div class="tbl" style="--cols:minmax(110px,1fr) minmax(90px,1.4fr) 40px 50px 70px 76px;--ncols:minmax(0,1fr) 30px 34px 54px 56px"><div class="h"><span>PR</span><span class="hide-n">${tr('Where it went')}</span><span class="num">${tr('Runs')}</span><span class="num">${tr('Back', '退回')}</span><span>${tr('State', '状态')}</span><span class="num">${tr('Tokens')}</span></div>
+      ${d.prs.map((p) => `<div class="r" style="--w:${pct(p.total, m)}%"><span>${esc(p.project)}#${p.pr}${p.exact ? '' : ` <span class="s" data-tip="${tr("Estimated from the runs' own commands","根据会话命令估算")}">~</span>`}</span><span class="hide-n">${stack(p.cats, 10)}</span>
+        <span class="num">${p.sessions}</span><span class="num ${p.sentBack ? 'y' : 's'}">${p.sentBack || '–'}</span><span>${p.state ? `<span class="tag ok" style="margin:0">${esc(tr(p.state))}</span>` : `<span class="tag" style="margin:0">${tr('open', '进行中')}</span>`}</span><span class="num y">${fmt(p.total)}</span></div>`).join('')}</div>`, tr('each run counted in full', '按完整会话统计'))
   }
 
   // ---------- milestones ----------
@@ -1086,13 +1309,13 @@
   const MV_COL = { ok: 'var(--grn)', risk: 'var(--yel)', late: 'var(--red)', unknown: 'var(--mu)', parked: 'var(--mu)' }
   const MV_PART = [['done', 'Done', 'var(--grn)'], ['ship', 'Review / QA', 'var(--tea)'], ['build', 'Building', 'var(--blu)'], ['queue', 'Ready', 'var(--vio)'], ['early', 'Not started', 'var(--line2)']]
   const mvDay = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))
-  const mvShort = (d) => d ? new Date(mvDay(d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '–'
+  const mvShort = (d) => d ? new Date(mvDay(d)).toLocaleDateString(tr('en-GB', 'zh-CN'), { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '–'
   const mvDays = (a, b) => Math.round((mvDay(b) - mvDay(a)) / 864e5)
-  const mvAge = (h) => h == null ? '' : h < 24 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`
+  const mvAge = (h) => h == null ? '' : h < 24 ? `${Math.round(h)} ${tr('h', '小时')}` : `${Math.round(h / 24)} ${tr('d', '天')}`
   function mvStatus(m) {
-    if (m.status === 'parked') return 'No date · parked'
-    if (m.status === 'unknown') return 'No forecast yet'
-    return `${{ ok: 'On track', risk: 'Tight', late: 'Late' }[m.status]} · ETA ${mvShort(m.forecast)}`
+    if (m.status === 'parked') return tr('No date · parked', '暂未排期')
+    if (m.status === 'unknown') return tr('No forecast yet', '暂无预测')
+    return `${{ ok: tr('On track', '正常'), risk: tr('Tight', '紧张'), late: tr('Late', '延期') }[m.status]} · ${tr('ETA', '预计')} ${mvShort(m.forecast)}`
   }
   function mvRing(pct, col, size, w, label) {
     const r = (size - w) / 2, c = 2 * Math.PI * r, big = size > 100
@@ -1113,80 +1336,81 @@
     for (let t = lo + 864e5; t < hi; t += Math.max(7, Math.round((hi - lo) / 864e5 / 6)) * 864e5) ticks.push(new Date(t).toISOString().slice(0, 10))
     const rows = ms.map((m) => {
       const col = MV_COL[m.status], pct = m.total ? m.closed / m.total : 0, s = m.start || today
-      return `<div class="row"><div class="nm"><b><span class="mono" style="color:var(--tea)">${esc(m.goal)}</span> ${esc(m.title.replace(/^G\d+ · /, ''))}</b><small>${m.closed}/${m.total} done · <span class="mv-${m.status}">${esc(mvStatus(m))}</span></small></div>
+      return `<div class="row"><div class="nm"><b><span class="mono" style="color:var(--tea)">${esc(m.goal)}</span> ${esc(m.title === '(no milestone)' ? tr(m.title) : m.title.replace(/^G\d+ · /, ''))}</b><small>${m.closed}/${m.total} ${tr('done', '已完成')} · <span class="mv-${m.status}">${esc(mvStatus(m))}</span></small></div>
         <div class="ln"><div class="now" style="left:${x(today)}%"></div>
-          <div class="bar" style="left:${x(s)}%;width:${Math.max(1, x(m.due) - x(s))}%" data-tip="${m.closed} of ${m.total} done"><i style="width:${pct * 100}%;background:${col}"></i><em>${m.closed}/${m.total}</em></div>
-          <div class="due" style="left:${x(m.due)}%" data-tip="due ${esc(mvShort(m.due))}"></div>
-          ${m.forecast ? `<div class="eta" style="left:${x(m.forecast)}%;background:${col}" data-tip="forecast ${esc(mvShort(m.forecast))}"></div>` : ''}</div></div>`
+          <div class="bar" style="left:${x(s)}%;width:${Math.max(1, x(m.due) - x(s))}%" data-tip="${tr(`${m.closed} of ${m.total} done`, `已完成 ${m.closed}/${m.total}`)}"><i style="width:${pct * 100}%;background:${col}"></i><em>${m.closed}/${m.total}</em></div>
+          <div class="due" style="left:${x(m.due)}%" data-tip="${tr('due')} ${esc(mvShort(m.due))}"></div>
+          ${m.forecast ? `<div class="eta" style="left:${x(m.forecast)}%;background:${col}" data-tip="${tr('forecast')} ${esc(mvShort(m.forecast))}"></div>` : ''}</div></div>`
     }).join('')
-    return panel('Roadmap', 'var(--blu)', `<div class="mv-road"><div class="row axis"><div></div><div class="ax">${ticks.map((t, i) => `<span class="${i % 2 ? 'odd' : ''}" style="left:${x(t)}%">${mvShort(t)}</span>`).join('')}<span style="left:${x(today)}%;color:var(--yel)">▼</span></div></div>${rows}</div>
-      <div class="mv-legend"><span><i style="background:var(--grn)"></i>on track</span><span><i style="background:var(--yel)"></i>tight (&lt; 3 days spare)</span><span><i style="background:var(--red)"></i>forecast after due</span><span>◆ forecast · | due · ┆ today</span></div>`, '', true)
+    return panel(tr('Roadmap', '里程碑时间线'), 'var(--blu)', `<div class="mv-road"><div class="row axis"><div></div><div class="ax">${ticks.map((t, i) => `<span class="${i % 2 ? 'odd' : ''}" style="left:${x(t)}%">${mvShort(t)}</span>`).join('')}<span style="left:${x(today)}%;color:var(--yel)">▼</span></div></div>${rows}</div>
+      <div class="mv-legend"><span><i style="background:var(--grn)"></i>${tr('on track', '进度正常')}</span><span><i style="background:var(--yel)"></i>${tr('tight (&lt; 3 days spare)', '时间紧张（余量不足 3 天）')}</span><span><i style="background:var(--red)"></i>${tr('forecast after due', '预计延期')}</span><span>${tr('◆ forecast · | due · ┆ today', '◆ 预计 · | 截止 · ┆ 今天')}</span></div>`, '', true)
   }
   function mvCard(m, today) {
     const col = MV_COL[m.status], t = m.total || 1
-    const when = m.due ? ` <span class="mu">· due ${mvShort(m.due)} (${mvDays(today, m.due)} d)</span>` : ''
+    const when = m.due ? ` <span class="mu">· ${tr('due')} ${mvShort(m.due)} (${mvDays(today, m.due)} ${tr('d', '天')})</span>` : ''
     return `<button class="mv-card" data-act="bopen" data-m="${esc(m.title)}">
       <div class="top">${mvRing(m.total ? m.closed / m.total : 0, col, 68, 8)}
-        <div style="min-width:0"><h3>${m.goal ? `<span class="mv-goal">${esc(m.goal)}</span>` : ''}${esc(m.title.replace(/^G\d+ · /, ''))}</h3>
+        <div style="min-width:0"><h3>${m.goal ? `<span class="mv-goal">${esc(m.goal)}</span>` : ''}${esc(m.title === '(no milestone)' ? tr(m.title) : m.title.replace(/^G\d+ · /, ''))}</h3>
           <div class="st mv-${m.status}">${esc(mvStatus(m))}${when}</div></div></div>
-      <div class="mv-seg">${MV_PART.map(([k, l, c]) => m.parts[k] ? `<i style="width:${m.parts[k] / t * 100}%;background:${c}" data-tip="${l} ${m.parts[k]}"></i>` : '').join('')}</div>
-      <div class="mv-segl">${MV_PART.map(([k, l, c]) => `<span><b style="color:${m.parts[k] ? 'var(--tx)' : 'var(--mu)'}">${m.parts[k]}</b><i style="background:${c}"></i>${l}</span>`).join('')}</div>
-      <div class="mv-foot"><span>${m.total} tasks${m.tokens ? ` · <span class="mono">${fmt(m.tokens)}</span> tokens` : ''}</span>
-        <span>${m.stuck ? `<span class="${m.you ? 'mv-you' : 'mv-risk'}">${m.stuck} stuck${m.you ? `, ${m.you} need you` : ''}</span>` : '<span class="mv-ok">nothing stuck</span>'}</span></div></button>`
+      <div class="mv-seg">${MV_PART.map(([k, l, c]) => m.parts[k] ? `<i style="width:${m.parts[k] / t * 100}%;background:${c}" data-tip="${tr(l)} ${m.parts[k]}"></i>` : '').join('')}</div>
+      <div class="mv-segl">${MV_PART.map(([k, l, c]) => `<span><b style="color:${m.parts[k] ? 'var(--tx)' : 'var(--mu)'}">${m.parts[k]}</b><i style="background:${c}"></i>${tr(l)}</span>`).join('')}</div>
+      <div class="mv-foot"><span>${m.total} ${tr('tasks', '项任务')}${m.tokens ? ` · <span class="mono">${fmt(m.tokens)}</span> ${tr('tokens')}` : ''}</span>
+        <span>${m.stuck ? `<span class="${m.you ? 'mv-you' : 'mv-risk'}">${m.stuck} ${tr('stuck', '项受阻')}${m.you ? `${tr(', ', '，')}${m.you} ${tr('need you', '项待你处理')}` : ''}</span>` : `<span class="mv-ok">${tr('nothing stuck', '无阻塞')}</span>`}</span></div></button>`
   }
   function boardView() {
     const v = B.data
     if (!v) {
+      if (B.err && !B.loading) return retry()
       if (!B.loading) setTimeout(() => loadBoard(false), 0)
-      return `<div class="pn"><div class="bd"><div class="mu">Reading the milestone board…</div><div class="skel"></div></div></div>`
+      return `<div class="pn"><div class="bd"><div class="mu">${tr('Reading the milestone board…', '正在读取里程碑看板…')}</div><div class="skel"></div></div></div>`
     }
-    const pick = v.projects.length > 1 ? `<select data-act="bproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
-    if (v.missing) return panel('Milestones' + (v.project ? ' · ' + esc(v.project) : ''), 'var(--blu)', pick + empty('No milestone board for this project',
-      `<p>The project's factory writes <code>.git/factory/board.json</code> (the <code>bot-board/1</code> file: milestones with due dates and forecasts, tasks with promised date, ETA and what is stuck). Bot Metrics shows it here and adds the tokens each task cost.</p>`))
+    const pick = v.projects.length > 1 ? `<select aria-label="${tr('Project')}" data-act="bproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
+    if (v.missing) return panel(tr('Milestones') + (v.project ? ' · ' + esc(v.project) : ''), 'var(--blu)', pick + empty(tr('No milestone board for this project', '项目暂无里程碑看板'),
+      `<p>${tr(`The project's factory writes <code>.git/factory/board.json</code> (the <code>bot-board/1</code> file: milestones with due dates and forecasts, tasks with promised date, ETA and what is stuck). Bot Metrics shows it here and adds the tokens each task cost.`, `在项目的 <code>.git/factory/board.json</code> 中按 <code>bot-board/1</code> 格式记录里程碑的截止和预计日期、任务承诺时间与受阻原因。这里会展示看板及各任务的词元用量。`)}</p>`))
     const open = B.open && v.milestones.find((m) => m.title === B.open)
-    if (open) return `<div class="cvbar mv-back"><button class="btn" data-act="bopen" data-m="">← All milestones</button>${pick}</div>` + mvTasks(open)
+    if (open) return `<div class="cvbar mv-back"><button class="btn" data-act="bopen" data-m="">${tr('← All milestones', '← 全部里程碑')}</button>${pick}</div>` + mvTasks(open)
     const o = v.overview, n = o.next
     const finished = o.donePerDay.reduce((a, d) => a + d.count, 0)
     const head = n
-      ? `Next: ${esc(n.title)} — due ${mvShort(n.due)}${n.forecast ? `, forecast ${mvShort(n.forecast)}` : ''}.`
-      : 'No dated milestone has open work.'
-    let h = `<section class="mv-hero">${mvRing(o.total ? o.done / o.total : 0, 'var(--grn)', 124, 12, `${o.done} of ${o.total} done`)}
-      <div style="min-width:0"><div class="eyebrow"><span>${esc(v.project)} · delivery</span><span class="mono">updated ${esc((v.time || '').slice(11, 16))} · ${esc(mvShort(o.today))}</span></div>
+      ? tr(`Next: ${esc(n.title)} — due ${mvShort(n.due)}${n.forecast ? `, forecast ${mvShort(n.forecast)}` : ''}.`, `下一个里程碑「${esc(n.title)}」于 ${mvShort(n.due)} 截止${n.forecast ? `，预计 ${mvShort(n.forecast)} 完成` : ''}。`)
+      : tr('No dated milestone has open work.', '已排期的里程碑均无待办任务。')
+    let h = `<section class="mv-hero">${mvRing(o.total ? o.done / o.total : 0, 'var(--grn)', 124, 12, tr(`${o.done} of ${o.total} done`, `已完成 ${o.done}/${o.total}`))}
+      <div style="min-width:0"><div class="eyebrow"><span>${esc(v.project)} · ${tr('delivery', '交付进度')}</span><span class="mono">${tr('updated', '更新于')} ${esc((v.time || '').slice(11, 16))} · ${esc(mvShort(o.today))}</span></div>
         <h2>${head}</h2>
-        <p>${o.dated} dated milestones: ${o.ok} on track, ${o.risk} tight, ${o.late} late. ${o.stuck} tasks are stuck; <span class="mv-you">${o.you} wait on you</span>.${o.donePerDay.length ? ` The bots finished ${finished} tasks in the last ${o.donePerDay.length} days.` : ''}</p>
-        <div class="mv-chips"><span class="mv-ok">● <b class="mono">${o.ok}</b> on track</span><span class="mv-risk">● <b class="mono">${o.risk}</b> tight</span><span class="mv-late">● <b class="mono">${o.late}</b> late</span><span class="mv-you">● <b class="mono">${o.you}</b> need you</span></div></div></section>`
-    h += `<div class="kpis">${kpi('var(--blu)', 'Open tasks', v.totals.open, `${v.milestones.length} milestones`)}${kpi('var(--grn)', 'Done', o.done, 'in dated milestones')}${kpi('var(--tea)', 'In progress', o.inProgress, 'building, review, QA')}${kpi('var(--org)', 'Stuck', o.stuck, 'past their stage time')}${kpi('var(--pnk)', 'Need you', o.you, 'only you can unblock')}${kpi('var(--yel)', 'Next due', n ? n.daysLeft + ' d' : '–', n ? mvShort(n.due) : '')}</div>`
+        <p>${lang === 'zh-CN' ? `${o.dated} 个已排期里程碑中，${o.ok} 个正常，${o.risk} 个时间紧张，${o.late} 个预计延期。${o.stuck} 项任务受阻，<span class="mv-you">${o.you} 项待你处理</span>。${o.donePerDay.length ? `过去 ${o.donePerDay.length} 天共完成 ${finished} 项任务。` : ''}` : `${o.dated} dated milestones: ${o.ok} on track, ${o.risk} tight, ${o.late} late. ${o.stuck} tasks are stuck; <span class="mv-you">${o.you} wait on you</span>.${o.donePerDay.length ? ` The bots finished ${finished} tasks in the last ${o.donePerDay.length} days.` : ''}`}</p>
+        <div class="mv-chips"><span class="mv-ok">● <b class="mono">${o.ok}</b> ${tr('on track', '正常')}</span><span class="mv-risk">● <b class="mono">${o.risk}</b> ${tr('tight', '时间紧张')}</span><span class="mv-late">● <b class="mono">${o.late}</b> ${tr('late', '延期')}</span><span class="mv-you">● <b class="mono">${o.you}</b> ${tr('need you', '待你处理')}</span></div></div></section>`
+    h += `<div class="kpis">${kpi('var(--blu)', tr('Open tasks', '未完成任务'), v.totals.open, tr(`${v.milestones.length} milestones`, `${v.milestones.length} 个里程碑`))}${kpi('var(--grn)', tr('Done'), o.done, tr('in dated milestones', '已排期的里程碑'))}${kpi('var(--tea)', tr('In progress', '进行中'), o.inProgress, tr('building, review, QA', '开发、评审与测试'))}${kpi('var(--org)', tr('Stuck', '受阻'), o.stuck, tr('past their stage time', '已超出阶段时限'))}${kpi('var(--pnk)', tr('Need you', '待你处理'), o.you, tr('only you can unblock', '需要你解除阻塞'))}${kpi('var(--yel)', tr('Next due', '距下次截止'), n ? n.daysLeft + tr(' d', ' 天') : '–', n ? mvShort(n.due) : '')}</div>`
     if (pick) h += `<div class="cvbar">${pick}</div>`
     h += mvRoad(v)
-    h += `<div class="cvbar" style="justify-content:space-between"><span class="mu" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase">Milestones</span><span class="mu" style="font-size:11px">click one for its tasks</span></div>`
+    h += `<div class="cvbar" style="justify-content:space-between"><span class="mu" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase">${tr('Milestones')}</span><span class="mu" style="font-size:11px">${tr('click one for its tasks', '点击查看任务')}</span></div>`
     h += `<div class="mv-cards">${v.milestones.map((m) => mvCard(m, o.today)).join('')}</div>`
-    const AG = [['< 1 day', 'var(--grn)'], ['1–3 days', 'var(--yel)'], ['3–7 days', 'var(--org)'], ['> 7 days', 'var(--red)']], amax = Math.max(1, ...o.aging)
+    const AG = [[tr('< 1 day', '不足 1 天'), 'var(--grn)'], [tr('1–3 days', '1–3 天'), 'var(--yel)'], [tr('3–7 days', '3–7 天'), 'var(--org)'], [tr('> 7 days', '超过 7 天'), 'var(--red)']], amax = Math.max(1, ...o.aging)
     const wait = o.waiting.slice(0, 6).map((w) => `<a class="mv-it" href="${esc(w.url)}" target="_blank"><span class="n">${esc(w.ref.replace('issue', ''))}</span><span style="min-width:0"><span class="ell" style="display:block">${esc(w.title)}</span><span class="why">${esc(w.reason || '')}${w.milestone ? ' · ' + esc(w.milestone) : ''}</span></span><span class="mv-age">${mvAge(w.stuck_h)}</span></a>`).join('')
-    const more = o.waiting.length > 6 ? `<div class="mu" style="font-size:11.5px">+ ${o.waiting.length - 6} more</div>` : ''
+    const more = o.waiting.length > 6 ? `<div class="mu" style="font-size:11.5px">+ ${o.waiting.length - 6} ${tr('more')}</div>` : ''
     const dmax = Math.max(1, ...o.donePerDay.map((d) => d.count)), nd = o.donePerDay.length
-    const spark = nd ? `<div class="mu" style="display:flex;justify-content:space-between;font-size:11px;margin:12px 0 4px"><span>FINISHED PER DAY · ${nd} DAYS</span><span class="mono mv-ok">${finished} · ~${Math.round(finished / nd)}/day</span></div>
+    const spark = nd ? `<div class="mu" style="display:flex;justify-content:space-between;font-size:11px;margin:12px 0 4px"><span>${tr(`FINISHED PER DAY · ${nd} DAYS`, `每日完成量 · 共 ${nd} 天`)}</span><span class="mono mv-ok">${tr(`${finished} · ~${Math.round(finished / nd)}/day`, `共 ${finished} 项 · 日均约 ${Math.round(finished / nd)} 项`)}</span></div>
       <svg width="100%" height="54" viewBox="0 0 ${nd * 20} 54" preserveAspectRatio="none">${o.donePerDay.map((d, i) => `<rect x="${i * 20 + 2}" y="${52 - (d.count / dmax) * 48}" width="15" height="${Math.max(1, (d.count / dmax) * 48)}" rx="2" fill="var(--grn)" opacity="${0.45 + i / (nd * 2)}"><title>${esc(d.date)}: ${d.count}</title></rect>`).join('')}</svg>` : ''
-    h += `<div class="mv-two">${panel('Waiting on you', 'var(--pnk)', wait ? wait + more : empty('Nothing waits on you', ''), `${o.you}`, true)}
-      ${panel('Backlog health', 'var(--org)', AG.map(([l, c], i) => `<div class="mv-ar"><span>${l}</span><div class="b"><i style="width:${o.aging[i] / amax * 100}%;background:${c}"></i></div><span class="mono">${o.aging[i]}</span></div>`).join('') + spark, 'stuck tasks by age', true)}</div>`
+    h += `<div class="mv-two">${panel(tr('Waiting on you', '待你处理'), 'var(--pnk)', wait ? wait + more : empty(tr('Nothing waits on you', '暂无待处理任务'), ''), `${o.you}`, true)}
+      ${panel(tr('Backlog health', '积压情况'), 'var(--org)', AG.map(([l, c], i) => `<div class="mv-ar"><span>${l}</span><div class="b"><i style="width:${o.aging[i] / amax * 100}%;background:${c}"></i></div><span class="mono">${o.aging[i]}</span></div>`).join('') + spark, tr('stuck tasks by age', '按受阻时长分组'), true)}</div>`
     return h
   }
   function mvTasks(m) {
-    const due = m.due ? `due ${esc(mvShort(m.due))}` : 'no due date'
-    const fc = m.forecast ? ` · forecast ${esc(mvShort(m.forecast))}` : ''
+    const due = m.due ? `${tr('due')} ${esc(mvShort(m.due))}` : tr('no due date', '无截止日期')
+    const fc = m.forecast ? ` · ${tr('forecast')} ${esc(mvShort(m.forecast))}` : ''
     const right = `${due}${fc} · <span class="mv-${m.status}">${esc(mvStatus(m).split(' · ')[0])}</span>`
     const rows = m.tasks.map((x) => `<div class="r"><span><a href="${esc(x.url)}" target="_blank">${esc(x.ref.replace('issue', ''))}</a></span><span style="font-family:var(--sans)" class="ell">${esc(x.title)}</span>
-      <span><span class="tag" style="margin:0">${esc(x.stage)}</span></span><span class="num s">${esc(x.promised || '–')}</span><span class="num ${x.slipped ? 'up' : ''}">${esc(x.eta || '–')}</span>
-      <span class="hide-n">${x.stuck.map((k) => `<span class="tag warn" data-tip="${esc((x.reason || '') + (x.who ? ' · who: ' + x.who : ''))}">${esc(STUCK[k] || k)}</span>`).join('')}</span><span class="num y">${x.tokens ? fmt(x.tokens) : '–'}</span></div>`).join('')
+      <span><span class="tag" style="margin:0">${esc(tr(x.stage))}</span></span><span class="num s">${esc(x.promised || '–')}</span><span class="num ${x.slipped ? 'up' : ''}">${esc(x.eta || '–')}</span>
+      <span class="hide-n">${x.stuck.map((k) => `<span class="tag warn" data-tip="${esc((x.reason || '') + (x.who ? tr(' · who: ', ' · 负责人 ') + (x.who === 'owner' ? tr(x.who) : x.who) : ''))}">${esc(Object.hasOwn(STUCK, k) ? tr(STUCK[k]) : k)}</span>`).join('')}</span><span class="num y">${x.tokens ? fmt(x.tokens) : '–'}</span></div>`).join('')
     const tbl = m.tasks.length ? `<div class="tbl" style="--cols:58px minmax(120px,1.6fr) 92px 82px 82px minmax(90px,1.2fr) 64px;--ncols:50px minmax(90px,1fr) 80px 70px 70px 56px">
-      <div class="h"><span>Task</span><span>Title</span><span>Stage</span><span class="num">Promised</span><span class="num">ETA</span><span class="hide-n">Stuck</span><span class="num">Tokens</span></div>${rows}</div>` : '<div class="mu">No open tasks.</div>'
-    return mvCard(m, B.data.overview.today).replace('<button class="mv-card"', '<div class="mv-card" style="cursor:default;margin-bottom:12px"').replace(/<\/button>$/, '</div>') + panel(esc(m.title), MV_COL[m.status], tbl, right)
+      <div class="h"><span>${tr('Task', '任务')}</span><span>${tr('Title', '标题')}</span><span>${tr('Stage', '阶段')}</span><span class="num">${tr('Promised', '承诺日期')}</span><span class="num">${tr('ETA', '预计完成')}</span><span class="hide-n">${tr('Stuck', '受阻原因')}</span><span class="num">${tr('Tokens')}</span></div>${rows}</div>` : `<div class="mu">${tr('No open tasks.', '暂无未完成任务。')}</div>`
+    return mvCard(m, B.data.overview.today).replace('<button class="mv-card"', '<div class="mv-card" style="cursor:default;margin-bottom:12px"').replace(/<\/button>$/, '</div>') + panel(esc(m.title === '(no milestone)' ? tr(m.title) : m.title), MV_COL[m.status], tbl, right)
   }
 
   // ---------- notes ----------
   function notesView(d) {
-    return panel('Change log', 'var(--vio)', `<p class="mu" style="margin-top:0">Write down what you changed (a model, a prompt, a schedule). It shows on that day in the timeline so you can see whether the change paid off.</p>
-      <form class="note-form" data-form="note"><input type="text" id="note" maxlength="120" placeholder="e.g. QA moved to a smaller model" value="${esc(S.note)}"/><button class="btn pri" type="submit">Add for today</button></form>`, '', true) +
-      panel('Notes', 'var(--vio)', d.markers.length ? `<div class="tbl" style="--cols:96px 1fr 34px">${d.markers.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><button class="ib" style="width:26px;height:24px" data-act="unmark" data-day="${esc(m.day)}" data-label="${esc(m.label)}">✕</button></div>`).join('')}</div>` : empty('No notes yet', ''))
+    return panel(tr('Change log', '记录变更'), 'var(--vio)', `<p class="mu" style="margin-top:0">${tr('Write down what you changed (a model, a prompt, a schedule). It shows on that day in the timeline so you can see whether the change paid off.', '在时间线上标记模型、提示词或调度变更，方便比较变更前后的用量。')}</p>
+      <form class="note-form" data-form="note"><input type="text" id="note" aria-label="${tr('Note', '备注')}" maxlength="120" placeholder="${tr('e.g. QA moved to a smaller model', '例如，测试环节改用更小的模型')}" value="${esc(S.note)}"/><button class="btn pri" type="submit">${tr('Add for today', '记在今天')}</button></form>`, '', true) +
+      panel(tr('Notes'), 'var(--vio)', d.markers.length ? `<div class="tbl" style="--cols:96px 1fr 34px">${d.markers.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><button class="ib" style="width:26px;height:24px" aria-label="${tr('Remove note', '删除记录')} ${esc(m.day)}" data-act="unmark" data-day="${esc(m.day)}" data-label="${esc(m.label)}">✕</button></div>`).join('')}</div>` : empty(tr('No notes yet', '暂无变更记录'), ''))
   }
 
   // ---------- canvas ----------
@@ -1202,19 +1426,20 @@
   function canvasView() {
     const c = C.data
     if (!c) {
+      if (C.err && !C.loading) return retry()
       if (!C.loading) setTimeout(() => loadCanvas(false), 0)
-      return `<div class="pn"><div class="bd"><div class="mu">Building the canvas…</div><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
+      return `<div class="pn"><div class="bd"><div class="mu">${tr('Building the canvas…', '正在绘制画布…')}</div><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
     }
-    if (!c.projects.length) return panel('Canvas', 'var(--tea)', empty('No factory run log found', `<p>The canvas follows tasks through <code>.git/factory/runs.jsonl</code> (one line per pipeline step) in the projects your bots work on. Bots without a run log still show in Usage and Runs.</p>`))
-    return `<section class="pn" style="--c:var(--tea)"><header><i></i><span class="t">Bot canvas · ${esc(c.project)}</span><span class="r">${c.tasks.length} tasks · ${c.bots.length} bots</span></header>
-      <div class="cvbar">${c.projects.length > 1 ? `<select data-act="project">${c.projects.map((p) => `<option ${p === c.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
-        <button class="live ${C.live ? 'on' : ''}" data-act="live" data-tip="Live follows now and refreshes every 20 s"><i></i>${C.live ? 'Live' : 'Replay'}</button>
-        <button class="play" data-act="cplay" data-tip="Replay the span (space)">${C.playing ? '❚❚' : '▶'}</button>
+    if (!c.projects.length) return panel(tr('Canvas'), 'var(--tea)', empty(tr('No factory run log found', '未找到流程运行日志'), `<p>${tr(`The canvas follows tasks through <code>.git/factory/runs.jsonl</code> (one line per pipeline step) in the projects your bots work on. Bots without a run log still show in Usage and Runs.`, `画布从项目的 <code>.git/factory/runs.jsonl</code> 读取任务流转记录，每行对应一个步骤。未记录流程的角色仍可在「用量概览」和「会话」中查看。`)}</p>`))
+    return `<section class="pn" style="--c:var(--tea)"><header><i></i><span class="t">${tr('Bot canvas', '角色流程画布')} · ${esc(c.project)}</span><span class="r">${tr(`${c.tasks.length} tasks · ${c.bots.length} bots`, `${c.tasks.length} 项任务 · ${c.bots.length} 个角色`)}</span></header>
+      <div class="cvbar">${c.projects.length > 1 ? `<select aria-label="${tr('Project')}" data-act="project">${c.projects.map((p) => `<option ${p === c.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
+        <button class="live ${C.live ? 'on' : ''}" data-act="live" data-tip="${tr('Live follows now and refreshes every 20 s', '实时模式每 20 秒自动刷新')}"><i></i>${C.live ? tr('Live') : tr('Replay')}</button>
+        <button class="play" data-act="cplay" aria-label="${C.playing ? tr('Pause') : tr('Play')}" data-tip="${C.playing ? tr('Pause (space)', '暂停（空格）') : tr('Replay the span (space)', '回放所选时段（空格）')}">${C.playing ? '❚❚' : '▶'}</button>
         <span class="mono mu" id="cvtime"></span><span class="sp"></span>
-        <span class="mu hide-n" style="font-size:11.5px">drag to pan · scroll to zoom · hover a card or a bot · click a bot to replay its run</span></div>
+        <span class="mu hide-n" style="font-size:11.5px">${tr('drag to pan · scroll to zoom · hover a card or a bot · click a bot to replay its run', '拖动平移 · 滚动缩放 · 悬停查看详情 · 点击角色回放会话')}</span></div>
       <div class="cvwrap"><svg id="cv"><g id="world"></g></svg>
-        <div class="cvtools"><button class="ib" data-act="zin">${ICON.plus}</button><button class="ib" data-act="zout">${ICON.minus}</button><button class="ib" data-act="fit" data-tip="Fit">${ICON.fit}</button></div>
-        <div class="cvlegend hide-n"><span><i class="sw" style="background:var(--org);border-radius:50%;margin:0"></i>bot running</span><span>→ moves (thickness = how often)</span><span style="color:var(--org)">⤺ sent back</span><span style="color:var(--red)">↓ needs a person</span></div></div>
+        <div class="cvtools"><button class="ib" data-act="zin" aria-label="${tr('Zoom in', '放大')}">${ICON.plus}</button><button class="ib" data-act="zout" aria-label="${tr('Zoom out', '缩小')}">${ICON.minus}</button><button class="ib" data-act="fit" aria-label="${tr('Fit')}" data-tip="${tr('Fit')}">${ICON.fit}</button></div>
+        <div class="cvlegend hide-n"><span><i class="sw" style="background:var(--org);border-radius:50%;margin:0"></i>${tr('bot running', '角色运行中')}</span><span>${tr('→ moves (thickness = how often)', '→ 流转（越粗越频繁）')}</span><span style="color:var(--org)">${tr('⤺ sent back', '⤺ 退回')}</span><span style="color:var(--red)">${tr('↓ needs a person', '↓ 需人工处理')}</span></div></div>
       <div class="lanes" id="lanes">${lanes(c)}</div></section>
       ${workflowTable(c)}`
   }
@@ -1222,21 +1447,21 @@
     const span = c.now - c.from
     const x = (t) => Math.max(0, Math.min(100, pct(t - c.from, span)))
     const ticks = []
-    for (const t of c.tasks) for (const e of t.events) if (e[0] >= c.from) ticks.push(`<i style="left:${x(e[0])}%;background:${STAGE[e[1]]}" data-tip="${esc(t.ref)} → ${e[1]}\n${esc(e[3])} ${esc(e[2])} · ${esc(dt(e[0]))}"></i>`)
-    const rows = c.bots.map((b) => `<div class="lane"><span class="nm"><i style="background:${botColor(b.bot)}"></i>${esc(b.bot)}</span><div class="tr">${b.runs.filter((r) => r.t1 >= c.from).map((r) =>
+    for (const t of c.tasks) for (const e of t.events) if (e[0] >= c.from) ticks.push(`<i style="left:${x(e[0])}%;background:${STAGE[e[1]]}" data-tip="${esc(t.ref)} → ${esc(tr(e[1]))}\n${esc(e[3])} ${esc(tr(e[2]))} · ${esc(dt(e[0]))}"></i>`)
+    const rows = c.bots.map((b) => `<div class="lane"><span class="nm" data-tip="${esc(b.bot)}"><i style="background:${botColor(b.bot)}"></i>${botSpan(b.bot)}</span><div class="tr">${b.runs.filter((r) => r.t1 >= c.from).map((r) =>
       `<b class="${r.noreply ? 'nr' : ''}" style="left:${x(r.t0)}%;width:${Math.max(0.25, x(r.t1) - x(r.t0))}%;background:${STAGE[r.place] || '#8b93a7'}" data-act="session" data-id="${esc(r.id)}"
-        data-tip="${esc(b.bot)} · ${esc(r.kind.replace('station:', ''))}${r.pr ? ' · #' + r.pr : ''}\n${esc(hm(r.t0))}–${esc(hm(r.t1))} · ${fmt(r.tokens)} tokens${r.noreply ? '\nfound no work' : ''}\nclick to replay"></b>`).join('')}</div></div>`).join('')
-    const parts = 4
+        data-tip="${esc(b.bot)} · ${esc(tr(r.kind.replace('station:', '')))}${r.pr ? ' · #' + r.pr : ''}\n${esc(hm(r.t0))}–${esc(hm(r.t1))} · ${fmt(r.tokens)} ${tr('tokens')}${r.noreply ? '\n' + tr('found no work') : ''}\n${tr('click to replay')}"></b>`).join('')}</div></div>`).join('')
+    const parts = window.innerWidth < 500 ? 2 : 4
     const scale = Array.from({ length: parts + 1 }, (_, i) => `<span>${esc(C.hours > 24 ? dt(c.from + (span * i) / parts) : hm(c.from + (span * i) / parts))}</span>`).join('')
-    return `<div class="ticks">${ticks.join('')}</div>${rows}<div class="tscale"><span></span><div>${scale}</div></div><div class="scrub" id="scrub" data-tip="drag to travel in time"><div class="cursor" id="cur"></div></div>`
+    return `<div class="ticks">${ticks.join('')}</div>${rows}<div class="tscale"><span></span><div>${scale}</div></div><div class="scrub" id="scrub" data-tip="${tr('drag to travel in time', '拖动查看不同时间')}"><div class="cursor" id="cur"></div></div>`
   }
   function workflowTable(c) {
     const e = c.edges.slice().sort((a, b) => b.n - a.n)
     if (!e.length) return ''
     const m = e[0].n
     const back = (a) => PIPE.indexOf(a.to) >= 0 && PIPE.indexOf(a.from) >= 0 && PIPE.indexOf(a.to) < PIPE.indexOf(a.from)
-    return panel('Observed workflow', 'var(--vio)', `<div class="tbl" style="--cols:minmax(70px,1fr) 24px minmax(70px,1fr) 64px 110px"><div class="h"><span>From</span><span></span><span>To</span><span class="num">Moves</span><span>Kind</span></div>
-      ${e.map((a) => `<div class="r" style="--w:${pct(a.n, m)}%"><span style="color:${STAGE[a.from]};font-family:var(--sans);font-weight:600">${a.from}</span><span class="s">→</span><span style="color:${STAGE[a.to]};font-family:var(--sans);font-weight:600">${a.to}</span><span class="num y">${a.n}</span><span>${a.to === 'Human' ? '<span class="tag warn" style="margin:0">needs a person</span>' : back(a) ? '<span class="tag warn" style="margin:0">sent back</span>' : '<span class="tag ok" style="margin:0">forward</span>'}</span></div>`).join('')}</div>`, 'stages and moves seen in the run log · the base for designing workflows')
+    return panel(tr('Observed workflow', '实际流转路径'), 'var(--vio)', `<div class="tbl" style="--cols:minmax(70px,1fr) 24px minmax(70px,1fr) 64px 110px;--ncols:1fr 14px 1fr 48px 88px"><div class="h"><span>${tr('From', '起点')}</span><span></span><span>${tr('To', '终点')}</span><span class="num">${tr('Moves', '流转次数')}</span><span>${tr('Kind')}</span></div>
+      ${e.map((a) => `<div class="r" style="--w:${pct(a.n, m)}%"><span style="color:${STAGE[a.from]};font-family:var(--sans);font-weight:600">${esc(tr(a.from))}</span><span class="s">→</span><span style="color:${STAGE[a.to]};font-family:var(--sans);font-weight:600">${esc(tr(a.to))}</span><span class="num y">${a.n}</span><span>${a.to === 'Human' ? `<span class="tag warn" style="margin:0">${tr('needs a person', '需人工处理')}</span>` : back(a) ? `<span class="tag warn" style="margin:0">${tr('sent back', '退回')}</span>` : `<span class="tag ok" style="margin:0">${tr('forward', '推进')}</span>`}</span></div>`).join('')}</div>`, tr('stages and moves seen in the run log · the base for designing workflows', '按运行日志统计阶段和流转次数'))
   }
 
   // Positions at time T: each task's last place, and each bot's run at T (or its latest one before T).
@@ -1298,32 +1523,32 @@
     for (const p of PIPE) {
       const x = colX(p), list = byPlace[p] || []
       const working = st.bots.filter((b) => b.run && b.run.place === p).length
-      g += `<g data-tip="${p}: ${list.length} task${list.length === 1 ? '' : 's'} here${working ? '\n' + working + ' bot run' + (working > 1 ? 's' : '') + ' working' : ''}"><rect x="${x}" y="${HY}" width="${CARDW}" height="${HH}" rx="10" fill="var(--pn)" stroke="${STAGE[p]}" stroke-opacity=".75"/>
+      g += `<g data-tip="${lang === 'zh-CN' ? `${tr(p)} · ${list.length} 项任务${working ? '，' + working + ' 个会话运行中' : ''}` : `${p}: ${list.length} task${list.length === 1 ? '' : 's'} here${working ? '\n' + working + ' bot run' + (working > 1 ? 's' : '') + ' working' : ''}`}"><rect x="${x}" y="${HY}" width="${CARDW}" height="${HH}" rx="10" fill="var(--pn)" stroke="${STAGE[p]}" stroke-opacity=".75"/>
         <rect x="${x}" y="${HY + 12}" width="3" height="${HH - 24}" rx="1.5" fill="${STAGE[p]}"/>
-        <text x="${x + 14}" y="${HY + 21}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:${STAGE[p]}">${p.toUpperCase()}</text>
+        <text x="${x + 14}" y="${HY + 21}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:${STAGE[p]}">${tr(p).toUpperCase()}</text>
         <text x="${x + 14}" y="${HY + 49}" font-size="22" font-weight="700" class="mono" style="fill:var(--yel)">${list.length}</text>
-        <text x="${x + CARDW - 12}" y="${HY + 49}" font-size="11" text-anchor="end" style="fill:${working ? 'var(--grn)' : 'var(--mu)'}">${working ? '● ' + working + ' working' : list.length ? 'waiting' : ''}</text></g>`
+        <text x="${x + CARDW - 12}" y="${HY + 49}" font-size="11" text-anchor="end" style="fill:${working ? 'var(--grn)' : 'var(--mu)'}">${working ? '● ' + working + tr(' working', ' 个运行中') : list.length ? tr('waiting', '等待中') : ''}</text></g>`
       list.slice(0, MAXCHIP).forEach((t, i) => { g += chip(t, x, CHIP0 + i * CHIPH, T) })
-      if (list.length > MAXCHIP) g += `<text x="${x + 6}" y="${CHIP0 + MAXCHIP * CHIPH + 12}" font-size="11" style="fill:var(--mu)">+${list.length - MAXCHIP} more</text>`
+      if (list.length > MAXCHIP) g += `<text x="${x + 6}" y="${CHIP0 + MAXCHIP * CHIPH + 12}" font-size="11" style="fill:var(--mu)">+${list.length - MAXCHIP} ${tr('more')}</text>`
     }
     // a person's gate
     const hl = byPlace.Human || []
     g += `<g><rect x="${HUMAN.x}" y="${HUMAN.y}" width="${CARDW}" height="44" rx="10" fill="var(--pn)" stroke="var(--red)" stroke-dasharray="4 3"/>
-      <text x="${HUMAN.x + 14}" y="${HUMAN.y + 27}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--red)">NEEDS A PERSON</text>
+      <text x="${HUMAN.x + 14}" y="${HUMAN.y + 27}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--red)">${tr('NEEDS A PERSON', '需人工处理')}</text>
       <text x="${HUMAN.x + CARDW - 12}" y="${HUMAN.y + 29}" font-size="18" font-weight="700" text-anchor="end" class="mono" style="fill:var(--yel)">${hl.length}</text></g>`
     hl.slice(0, 6).forEach((t, i) => { g += chip(t, HUMAN.x + (i % 2 ? CARDW + 12 : -CARDW - 12), HUMAN.y + Math.floor(i / 2) * CHIPH, T) })
     // side zone and bench
-    g += `<text x="${SIDEX}" y="${HY + 14}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">CHAT · OPS</text>
+    g += `<text x="${SIDEX}" y="${HY + 14}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">${tr('CHAT · OPS', '对话与运维')}</text>
       <rect x="${SIDEX}" y="${HY + 22}" width="180" height="230" rx="10" fill="none" stroke="var(--line2)" stroke-dasharray="3 4"/>
-      <text x="${SIDEX + 12}" y="${HY + 44}" font-size="10.5" style="fill:var(--mu)">talking with you</text><text x="${SIDEX + 12}" y="${HY + 154}" font-size="10.5" style="fill:var(--mu)">scheduler, medic, others</text>`
-    g += `<line x1="${X0}" x2="${SIDEX + 180}" y1="${BENCHY - 30}" y2="${BENCHY - 30}" stroke="var(--line)"/><text x="${X0}" y="${BENCHY - 12}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">BENCH · NOT RUNNING</text>`
+      <text x="${SIDEX + 12}" y="${HY + 44}" font-size="10.5" style="fill:var(--mu)">${tr('talking with you', '与你对话')}</text><text x="${SIDEX + 12}" y="${HY + 154}" font-size="10.5" style="fill:var(--mu)">${tr('scheduler, medic, others', '调度、故障处理等')}</text>`
+    g += `<line x1="${X0}" x2="${SIDEX + 180}" y1="${BENCHY - 30}" y2="${BENCHY - 30}" stroke="var(--line)"/><text x="${X0}" y="${BENCHY - 12}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">${tr('BENCH · NOT RUNNING', '空闲角色')}</text>`
     // bots
     const docks = {}
     const chipPos = {}
     for (const p of PIPE) (byPlace[p] || []).slice(0, MAXCHIP).forEach((t, i) => { chipPos[t.ref] = [colX(p), CHIP0 + i * CHIPH] })
     let bench = 0
     for (const b of st.bots) {
-      const col = botColor(b.bot)
+      const col = botColor(b.bot), name = b.bot
       if (b.run) {
         const p = b.run.place
         const k = (docks[p] = (docks[p] || 0) + 1) - 1
@@ -1333,33 +1558,37 @@
         const live = c.live.includes(b.run.id) && C.T == null
         const target = b.run.pr && chipPos['pr#' + b.run.pr]
         if (target) g += `<path d="M${bx},${by + 13} C${bx - 50},${by + 70} ${target[0] - 50},${target[1] + 11} ${target[0]},${target[1] + 11}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="4 3" opacity=".9"><animate attributeName="stroke-dashoffset" from="14" to="0" dur="0.8s" repeatCount="indefinite"/></path>`
-        g += botDot(b.bot, bx, by, col, true, live, `${b.bot} · ${b.run.kind.replace('station:', '')}${b.run.pr ? ' · #' + b.run.pr : ''}\n${hm(b.run.t0)}–${hm(b.run.t1)} · ${fmt(b.run.tokens)} tokens\n${b.run.model}${b.run.noreply ? '\nfound no work' : ''}\nclick to replay`, b.run.id)
+        g += botDot(name, bx, by, col, true, live, `${name} · ${tr(b.run.kind.replace('station:', ''))}${b.run.pr ? ' · #' + b.run.pr : ''}\n${hm(b.run.t0)}–${hm(b.run.t1)} · ${fmt(b.run.tokens)} ${tr('tokens')}\n${b.run.model}${b.run.noreply ? '\n' + tr('found no work') : ''}\n${tr('click to replay')}`, b.run.id)
       } else {
         const bx = X0 + 16 + bench * 150, by = BENCHY + 22
         bench++
-        g += botDot(b.bot, bx, by, col, false, false, `${b.bot}\n${b.prev ? 'last run ' + hm(b.prev.t0) + '–' + hm(b.prev.t1) + ' · ' + b.prev.kind.replace('station:', '') + '\nclick to replay' : 'no run before this time'}`, b.prev && b.prev.id)
-        g += `<text x="${bx + 22}" y="${by - 1}" font-size="11.5" font-weight="600">${esc(b.bot)}</text><text x="${bx + 22}" y="${by + 13}" font-size="10.5" class="mono" style="fill:var(--mu)">${b.prev ? esc(agoAt(b.prev.t1, T) + ' · ' + b.prev.kind.replace('station:', '')) : '–'}</text>`
+        g += botDot(name, bx, by, col, false, false, `${name}\n${b.prev ? tr('last run ', '上次会话 ') + hm(b.prev.t0) + '–' + hm(b.prev.t1) + ' · ' + tr(b.prev.kind.replace('station:', '')) + tr('\nclick to replay', '\n点击回放') : tr('no run before this time', '此前无会话')}`, b.prev && b.prev.id)
+        g += `<text x="${bx + 22}" y="${by - 1}" font-size="11.5" font-weight="600" data-tip="${esc(name)}">${esc(Array.from(name).length > 9 ? Array.from(name).slice(0, 8).join('') + '…' : name)}</text><text x="${bx + 22}" y="${by + 13}" font-size="10.5" class="mono" style="fill:var(--mu)">${b.prev ? esc(duration(minutesSince(b.prev.t1, T)) + tr(' ago', '前') + ' · ' + tr(b.prev.kind.replace('station:', ''))) : '–'}</text>`
       }
     }
     world.innerHTML = `<defs><marker id="arr" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="var(--mu)"/></marker></defs>` + g
     applyView()
     const cur = document.getElementById('cur')
-    if (cur) { cur.style.left = pct(T - c.from, c.now - c.from) + '%'; cur.dataset.t = C.T == null ? 'now' : dt(T) }
+    if (cur) {
+      const pos = pct(T - c.from, c.now - c.from)
+      cur.style.left = pos + '%'
+      cur.classList.toggle('end', pos > 50)
+      cur.dataset.t = C.T == null ? tr('now', '现在') : dt(T)
+    }
     const tt = document.getElementById('cvtime')
-    if (tt) tt.textContent = C.T == null ? `live · updated ${hm(c.now)}` : dt(T)
+    if (tt) tt.textContent = C.T == null ? `${tr('live · updated', '实时 · 更新于')} ${hm(c.now)}` : dt(T)
   }
-  const agoAt = (t, T) => { const m = Math.max(0, Math.round((T - t) / 60000)); return m < 60 ? m + 'm ago' : m < 2880 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago' }
   function chip(t, x, y, T) {
     const col = STAGE[t.place]
     const isPr = t.ref.startsWith('pr#')
-    const hist = t.t.events.slice(-6).map((e) => `${dt(e[0])}  ${e[3]} ${e[2]} → ${e[1]}`).join('\n')
+    const hist = t.t.events.slice(-6).map((e) => `${dt(e[0])}  ${e[3]} ${tr(e[2])} → ${esc(tr(e[1]))}`).join('\n')
     const fresh = T - t.since < 20 * 60000
-    return `<g data-tip="${esc(t.ref)}${t.t.tokens ? ' · ' + fmt(t.t.tokens) + ' tokens in ' + t.t.runs + ' runs' : ''}\n${esc(hist)}">
+    return `<g data-tip="${esc(t.ref)}${t.t.tokens ? ' · ' + fmt(t.t.tokens) + tr(' tokens in ', ' 个词元 · ') + t.t.runs + tr(' runs', ' 次会话') : ''}\n${esc(hist)}">
       <rect x="${x}" y="${y}" width="${CARDW}" height="${CHIPH - 5}" rx="6" fill="var(--pn2)" stroke="${fresh ? col : 'var(--line)'}" stroke-width="${fresh ? 1.4 : 1}"/>
       <rect x="${x}" y="${y}" width="3" height="${CHIPH - 5}" rx="1.5" fill="${col}"/>
-      <text x="${x + 10}" y="${y + 15}" font-size="11.5" class="mono" font-weight="600" style="fill:${isPr ? 'var(--tx)' : 'var(--tx2)'}">${esc(isPr ? 'PR ' + t.ref.slice(2) : 'issue ' + t.ref.slice(5))}</text>
+      <text x="${x + 10}" y="${y + 15}" font-size="11.5" class="mono" font-weight="600" style="fill:${isPr ? 'var(--tx)' : 'var(--tx2)'}">${esc(isPr ? 'PR ' + t.ref.slice(2) : tr('issue ', '议题 ') + t.ref.slice(5))}</text>
       ${t.t.tokens ? `<text x="${x + 96}" y="${y + 15}" font-size="10.5" class="mono" style="fill:var(--yel)">${fmt(t.t.tokens)}</text>` : ''}
-      <text x="${x + CARDW - 8}" y="${y + 15}" font-size="10.5" text-anchor="end" class="mono" style="fill:var(--mu)">${esc(agoAt(t.since, T).replace(' ago', ''))}</text></g>`
+      <text x="${x + CARDW - 8}" y="${y + 15}" font-size="10.5" text-anchor="end" class="mono" style="fill:var(--mu)">${duration(minutesSince(t.since, T))}</text></g>`
   }
   function botDot(name, x, y, col, active, live, tip, id) {
     return `<g data-tip="${esc(tip)}" ${id ? `data-act="session" data-id="${esc(id)}" style="cursor:pointer"` : ''} opacity="${active ? 1 : 0.6}">
@@ -1423,10 +1652,12 @@
     const sc = document.getElementById('scroll')
     const y = sc ? sc.scrollTop : 0
     const focus = document.activeElement && document.activeElement.id
+    document.documentElement.lang = lang
     app.innerHTML = shell()
     S.anim = false
     const nsc = document.getElementById('scroll')
     if (nsc) nsc.scrollTop = y
+    if (focus === 'language') document.getElementById('language').focus()
     if (focus === 'afq') { const el = document.getElementById('afq'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) } }
     if (focus === 'note') { const el = document.getElementById('note'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) } }
     if (S.view === 'canvas') paintCanvas()
@@ -1447,6 +1678,7 @@
     const el = e.target.closest('[data-act]')
     if (!el) return
     const a = el.dataset.act
+    if (a === 'language') { changeLanguage(); return }
     if (a === 'view') { go(el.dataset.v); return }
     if (a === 'days') { S.days = Number(el.dataset.d); load(false); return }
     if (a === 'hours') { C.hours = Number(el.dataset.h); C.T = null; cstop(); loadCanvas(false); return }
@@ -1517,7 +1749,7 @@
     cstop()
     if (f > 0.995) { setLive(true) } else { if (C.live) setLive(false); C.T = c.from + f * (c.now - c.from) }
     const lv = app.querySelector('.live')
-    if (lv) { lv.classList.toggle('on', C.live); lv.lastChild.textContent = C.live ? 'Live' : 'Replay' }
+    if (lv) { lv.classList.toggle('on', C.live); lv.lastChild.textContent = C.live ? tr('Live') : tr('Replay') }
     paintCanvas()
   }
   app.addEventListener('wheel', (e) => {
@@ -1559,14 +1791,15 @@
     let x = e.clientX + 14, y = e.clientY + 16
     if (x + w > window.innerWidth - 6) x = e.clientX - w - 12
     if (y + h > window.innerHeight - 6) y = e.clientY - h - 12
-    tip.style.left = x + 'px'
-    tip.style.top = y + 'px'
+    tip.style.left = Math.max(4, x) + 'px'
+    tip.style.top = Math.max(4, y) + 'px'
   })
   document.addEventListener('mouseleave', () => tip.classList.remove('on'))
   let lastW = window.innerWidth
   window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; C.fitted = false; frame() } })
 
   if (window.orca && window.orca.on) window.orca.on('theme', () => render())
+  readLanguage()
   render()
   load(false)
 })()
