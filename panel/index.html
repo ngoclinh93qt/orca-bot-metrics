@@ -518,22 +518,31 @@
   // ---------- Artifacts ----------
   const AK = { build: ['Builds', 'var(--grn)'], design: ['Designs', 'var(--pnk)'], media: ['Images & video', 'var(--blu)'], doc: ['Docs', 'var(--yel)'], page: ['Pages', 'var(--tea)'], link: ['Links', 'var(--vio)'] }
   const A = { data: null, loading: false, project: '', kind: '', q: '', ms: '', bot: '', when: '', sort: 'new', sel: null, open: '', prev: {}, thumbs: {}, tbusy: false, confirm: false, busy: false, toast: '' }
+  let artifactRequest = 0
   async function loadArtifacts(refresh) {
+    const request = ++artifactRequest
     A.loading = true; render()
     try {
-      A.data = await call('artifacts.get', { project: A.project, refresh: !!refresh }, 180000)
+      const data = await call('artifacts.get', { project: A.project || undefined, refresh: !!refresh }, 180000)
+      if (request !== artifactRequest) return
+      if (data.storeKey !== A.data?.storeKey) {
+        A.open = ''; A.sel = null; A.confirm = false; A.prev = {}; A.thumbs = {}
+      }
+      A.data = data
       A.project = A.data.project
       if (A.open && !A.data.items.some((x) => x.id === A.open)) A.open = ''
     } catch (e) {
       S.err = errText(e)
     }
+    if (request !== artifactRequest) return
     A.loading = false
     if (S.view === 'files') render()
   }
   async function afPreview(id) {
-    if (A.prev[id]) return
+    const prev = A.prev
+    if (prev[id]) return
     A.prev[id] = { kind: 'loading' }
-    try { A.prev[id] = await call('artifacts.preview', { project: A.project, id }, 60000) } catch { A.prev[id] = { kind: 'none' } }
+    try { prev[id] = await call('artifacts.preview', { project: A.data.project, storeKey: A.data.storeKey, id }, 60000) } catch { prev[id] = { kind: 'none' } }
     if (S.view === 'files' && A.open === id) render()
   }
   // Thumbnails: 12 at a time for the cards in view, newest first, so the list shows at once.
@@ -541,12 +550,13 @@
     if (A.tbusy || S.view !== 'files' || !A.data) return
     const want = afVisible().filter((a) => a.thumb === true && !(a.id in A.thumbs)).slice(0, 12).map((a) => a.id)
     if (!want.length) return
+    const thumbs = A.thumbs
     A.tbusy = true
     try {
-      const got = await call('artifacts.thumbs', { project: A.project, ids: want }, 120000)
-      for (const id of want) A.thumbs[id] = got[id] || null
+      const got = await call('artifacts.thumbs', { project: A.data.project, storeKey: A.data.storeKey, ids: want }, 120000)
+      for (const id of want) thumbs[id] = got[id] || null
     } catch {
-      for (const id of want) A.thumbs[id] = null
+      for (const id of want) thumbs[id] = null
     }
     A.tbusy = false
     if (S.view === 'files') { render(); setTimeout(afThumbs, 0) }
@@ -619,13 +629,13 @@
     const p = A.prev[a.id]
     let ph
     if (a.url) ph = `<div class="af-lnk" style="padding:26px 0">${afThumb(a)}</div>`
-    else if (a.missing) ph = `<div class="mu" style="padding:30px 12px;text-align:center">The file is no longer in the store.<br>Delete clears it from the list.</div>`
+    else if (a.missing) ph = `<div class="mu" style="padding:30px 12px;text-align:center">The file is no longer in the store.${A.data.canDelete ? '<br>Delete clears it from the list.' : ''}</div>`
     else if (!p || p.kind === 'loading') ph = `<div class="mu" style="padding:30px">Loading preview…</div>`
     else if (p.kind === 'image') ph = `<img src="${esc(p.data)}" alt="">`
     else if (p.kind === 'video') ph = `<video src="${esc(p.data)}" controls playsinline></video>`
     else if (p.kind === 'md') ph = `<div class="af-md">${(a.mime === 'text/plain' ? '<pre>' + esc(p.text) + '</pre>' : afMd(p.text))}</div>`
     else if (p.kind === 'html') ph = `<iframe sandbox="" srcdoc="${esc(p.text)}" title="Page preview"></iframe>`
-    else ph = `<div style="padding:22px 0;text-align:center">${afThumb(a)}<div class="mu" style="margin-top:8px;font-size:12px">No preview for this file. Open it or show it in Finder.</div></div>`
+    else ph = `<div style="padding:22px 0;text-align:center">${afThumb(a)}<div class="mu" style="margin-top:8px;font-size:12px">No preview for this file. Open it or show it in folder.</div></div>`
     const repo = A.data.repo
     const link = (kind, n) => repo ? `<a href="https://github.com/${esc(repo)}/${kind}/${n}" target="_blank">${kind === 'pull' ? 'PR #' : 'issue #'}${n}</a>` : (kind === 'pull' ? 'PR #' : 'issue #') + n
     const forWhat = [a.pr ? link('pull', a.pr) : '', a.issue ? link('issues', a.issue) : ''].filter(Boolean).join(' · ') || '—'
@@ -641,8 +651,8 @@
         ${a.url ? `<span>Link</span><span class="mono">${esc(a.url)}</span>` : `<span>Size</span><span class="mono">${afSize(a.size) || '—'}</span><span>File</span><span class="mono">${esc(a.path || '')}</span>`}
         ${a.note ? `<span>Note</span><span>${esc(a.note)}</span>` : ''}</div>
       <div class="af-acts"><button class="btn wide" data-act="afgo" ${a.missing ? 'disabled' : ''}>${a.url ? 'Open link' : 'Open'}</button>
-        ${a.url ? `<button class="btn wide" data-act="afcopy">Copy link</button>` : `<button class="btn" data-act="afreveal" ${a.missing ? 'disabled' : ''}>Show in Finder</button><button class="btn" data-act="afcopy" ${a.file ? '' : 'disabled'}>Copy path</button>`}
-        <button class="btn wide danger" data-act="afdel1">Delete</button></div></aside>`
+        ${a.url ? `<button class="btn wide" data-act="afcopy">Copy link</button>` : `<button class="btn" data-act="afreveal" ${a.missing ? 'disabled' : ''}>Show in folder</button><button class="btn" data-act="afcopy" ${a.file ? '' : 'disabled'}>Copy path</button>`}
+        ${A.data.canDelete ? '<button class="btn wide danger" data-act="afdel1">Delete</button>' : ''}</div></aside>`
   }
   function filesView() {
     const v = A.data
@@ -650,7 +660,8 @@
       if (!A.loading) setTimeout(() => loadArtifacts(false), 0)
       return `<div class="pn"><div class="bd"><div class="mu">Reading the artifact store…</div><div class="skel"></div></div></div>`
     }
-    const pick = v.projects.length > 1 ? `<select data-act="afproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
+    const stale = v.project && !v.projects.includes(v.project)
+    const pick = v.projects.length > 1 || stale ? `<select data-act="afproject">${stale ? '<option selected disabled>Choose a project</option>' : ''}${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
     if (v.missing) return panel('Artifacts' + (v.project ? ' · ' + esc(v.project) : ''), 'var(--tea)', pick + empty('Nothing in the artifact store yet',
       `<p>Bots add what they make with <code>factory/bin/artifact.sh add &lt;file|url&gt;</code>: release builds, designs, images, reviews, pages and links. The store is <code>.git/factory/artifacts/</code> (the <code>bot-artifacts/1</code> file); Bot Metrics shows it here.</p>`))
     const list = afVisible()
@@ -664,18 +675,18 @@
     const selSize = A.sel ? v.items.filter((a) => A.sel.has(a.id)).reduce((s, a) => s + (a.path && !a.missing ? a.size : 0), 0) : 0
     const bytes = Object.entries(v.bytes).filter(([, b]) => b > 0)
     const main = `<div class="af-main">
-      <div class="af-top"><span class="sz">${v.total} item${v.total === 1 ? '' : 's'} · ${afSize(v.totalBytes) || '0 B'} on this Mac</span>${pick}<span class="sp" style="flex:1"></span>
+      <div class="af-top"><span class="sz">${v.total} item${v.total === 1 ? '' : 's'} · ${afSize(v.totalBytes) || '0 B'} on this computer</span>${pick}<span class="sp" style="flex:1"></span>
         <label class="af-search">⌕<input id="afq" type="search" placeholder="Search titles, issues, bots…" value="${esc(A.q)}"></label>
-        <button class="btn ${A.sel ? 'on' : ''}" data-act="afselect">${A.sel ? '✓ Selecting' : 'Select'}</button></div>
+        ${v.canDelete ? `<button class="btn ${A.sel ? 'on' : ''}" data-act="afselect">${A.sel ? '✓ Selecting' : 'Select'}</button>` : ''}</div>
       <div class="af-tabs"><button class="af-tab ${A.kind ? '' : 'on'}" style="--c:var(--tx2)" data-act="afkind" data-k="">All <b>${v.total}</b></button>${Object.entries(AK).map(([k, [l, c]]) => `<button class="af-tab ${A.kind === k ? 'on' : ''}" style="--c:${c}" data-act="afkind" data-k="${k}"><i></i>${l} <b>${v.counts[k] || 0}</b></button>`).join('')}</div>
       <div class="af-filters">${sel('afms', A.ms, mss.map((m) => [m, m]), 'Milestone ▾')}${sel('afbot', A.bot, bots.map((b) => [b, b]), 'Bot ▾')}${sel('afwhen', A.when, [['today', 'Today'], ['week', 'Last 7 days'], ['month', 'Last 30 days']], 'Any time ▾')}
         ${A.ms || A.bot || A.when || A.q ? '<button class="clr" data-act="afclear">Clear filters</button>' : ''}<span class="sp" style="flex:1"></span>${sel('afsort', A.sort === 'big' ? 'big' : '', [['big', 'Largest first']], 'Newest first ▾')}</div>
-      ${v.totalBytes ? `<div class="af-meter" data-tip="Space used on this Mac, by kind">${bytes.map(([k, b]) => `<i style="width:${(b / v.totalBytes) * 100}%;background:${AK[k][1]}" data-tip="${AK[k][0]}: ${afSize(b)}"></i>`).join('')}</div>
+      ${v.totalBytes ? `<div class="af-meter" data-tip="Space used on this computer, by kind">${bytes.map(([k, b]) => `<i style="width:${(b / v.totalBytes) * 100}%;background:${AK[k][1]}" data-tip="${AK[k][0]}: ${afSize(b)}"></i>`).join('')}</div>
         <div class="af-legend">${bytes.map(([k, b]) => `<span><i style="background:${AK[k][1]}"></i>${AK[k][0]} ${afSize(b)}</span>`).join('')}</div>` : ''}
       ${list.length ? groups.map(([d, l]) => `<div class="af-day"><span>${esc(d)}</span><span class="mono">${l.length}</span></div><div class="af-grid">${l.map(afCard).join('')}</div>`).join('') : `<div class="mu" style="padding:30px 4px">Nothing matches. <button class="btn" data-act="afclear">Clear filters</button></div>`}
     </div>`
-    const bar = A.sel ? `<div class="af-selbar"><span><b>${A.sel.size}</b> selected${selSize ? ` · <span class="mono">${afSize(selSize)}</span>` : ''}</span><button class="btn all" data-act="afall">Select all in view</button><button class="btn" data-act="afselect">Cancel</button><button class="btn af-del" data-act="afdel" ${A.sel.size ? '' : 'disabled'}>Delete ${A.sel.size || ''}</button></div>` : ''
-    const ids = A.confirm || []
+    const bar = v.canDelete && A.sel ? `<div class="af-selbar"><span><b>${A.sel.size}</b> selected${selSize ? ` · <span class="mono">${afSize(selSize)}</span>` : ''}</span><button class="btn all" data-act="afall">Select all in view</button><button class="btn" data-act="afselect">Cancel</button><button class="btn af-del" data-act="afdel" ${A.sel.size ? '' : 'disabled'}>Delete ${A.sel.size || ''}</button></div>` : ''
+    const ids = v.canDelete && A.confirm || []
     const cItems = ids.length ? v.items.filter((a) => ids.includes(a.id)) : []
     const cFiles = cItems.filter((a) => a.path && !a.missing), cSize = cFiles.reduce((s, a) => s + a.size, 0)
     const modal = ids.length ? `<div class="af-modal" data-act="afcancel"><div class="bx" data-act="afstop"><h3>Delete ${ids.length} item${ids.length === 1 ? '' : 's'}?</h3>
@@ -692,11 +703,12 @@
     }
   }
   async function afDelete() {
+    if (!A.data?.canDelete) return
     const ids = A.confirm || []
     if (!ids.length || A.busy) return
     A.busy = true; render()
     try {
-      const r = await call('artifacts.delete', { project: A.project, ids }, 120000)
+      const r = await call('artifacts.delete', { project: A.data.project, storeKey: A.data.storeKey, ids }, 120000)
       A.confirm = false
       if (A.sel) A.sel = new Set()
       if (ids.includes(A.open)) A.open = ''
@@ -708,6 +720,7 @@
     }
   }
   function afClick(a, el, e) {
+    if (!A.data?.canDelete && ['afselect', 'afall', 'afdel', 'afdel1', 'afconfirm'].includes(a)) return true
     if (a === 'afcard') {
       const id = el.dataset.id
       if (A.sel) { A.sel.has(id) ? A.sel.delete(id) : A.sel.add(id) } else A.open = A.open === id ? '' : id
@@ -724,8 +737,8 @@
     if (a === 'afstop') { e.stopPropagation(); return true }
     if (a === 'afconfirm') { e.stopPropagation(); afDelete(); return true }
     const it = A.data && A.data.items.find((x) => x.id === A.open)
-    if (a === 'afgo' && it) { call('artifacts.open', { project: A.project, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
-    if (a === 'afreveal' && it) { call('artifacts.reveal', { project: A.project, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
+    if (a === 'afgo' && it) { call('artifacts.open', { project: A.data.project, storeKey: A.data.storeKey, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
+    if (a === 'afreveal' && it) { call('artifacts.reveal', { project: A.data.project, storeKey: A.data.storeKey, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
     if (a === 'afcopy' && it) { afCopy(it.url || it.file || it.path); return true }
     return false
   }

@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { windowsThumb } from './windows'
 import type { BoardFile } from './board'
 
 export const ARTIFACTS_SCHEMA = 'bot-artifacts/1'
@@ -17,6 +18,7 @@ export type Artifact = {
 }
 export type ArtifactView = Artifact & { milestone: string | null; day: string; thumb?: string | true | null; file?: string | null }
 export type ArtifactsView = {
+  storeKey: string; canDelete: boolean
   project: string; projects: string[]; missing: boolean
   /** owner/name on GitHub, from the board's links, for issue and PR links; null without a board. */
   repo: string | null
@@ -37,46 +39,60 @@ const indexFile = (projectPath: string) => path.join(storeDir(projectPath), 'ind
 /** The file types artifact.sh writes; any other value in the index is dropped (it ends up in data: URLs). */
 const MIMES = new Set(['application/octet-stream', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'video/mp4', 'video/quicktime',
   'video/webm', 'text/markdown', 'text/plain', 'application/pdf', 'text/html'])
-/** Types safe to hand to `open` (their app shows them; nothing runs). Everything else is only shown in Finder. */
+/** Types safe to hand to `open` (their app shows them; nothing runs). Everything else is only revealed in the file manager. */
 const OPENABLE = new Set([...MIMES].filter((m) => m !== 'application/octet-stream'))
 
-/** The file of an artifact, or null when it has none, its path leaves the store's files/ folder (symlinks
- * resolved), or it is a symlink itself. A file that does not exist yet is checked through its folder. */
-export function fileOf(projectPath: string, a: Pick<Artifact, 'path'>): string | null {
-  if (!a.path) return null
-  let files: string
+// Reject redirects before accessing descendants, including the index used for delete records.
+function safeStore(projectPath: string): boolean {
+  if (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(projectPath)) return false
   try {
-    files = fs.realpathSync(path.join(storeDir(projectPath), 'files')) + path.sep
+    let dir = projectPath
+    for (const part of ['.git', 'factory', 'artifacts']) {
+      dir = path.join(dir, part)
+      if (!fs.lstatSync(dir).isDirectory()) return false
+    }
+    const index = fs.lstatSync(indexFile(projectPath))
+    return index.isFile() && index.nlink === 1
+  } catch {
+    return false
+  }
+}
+
+/** Only relative, regular store files. Never probe a UNC path or follow a junction. */
+export function fileOf(projectPath: string, a: Pick<Artifact, 'path'>): string | null {
+  if (!a.path || !safeStore(projectPath)) return null
+  const windows = process.platform === 'win32'
+  const parts = a.path.split(windows ? /[\\/]/ : '/')
+  if (parts.shift() !== 'files' || !parts.length) return null
+  let p = path.join(storeDir(projectPath), 'files')
+  try {
+    if (!fs.lstatSync(p).isDirectory()) return null
+    for (const [i, part] of parts.entries()) {
+      if (!part || part === '.' || part === '..' || part.includes('\0')) return null
+      if (windows && (/[<>:"|?*\x00-\x1f]|[ .]$/.test(part) || /^(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]) *(\.|$)/i.test(part))) return null
+      p = path.join(p, part)
+      const stat = fs.lstatSync(p, { throwIfNoEntry: false })
+      if (stat && (i < parts.length - 1 ? !stat.isDirectory() : !stat.isFile() || stat.nlink !== 1)) return null
+    }
+    return p
   } catch {
     return null
   }
-  const p = path.resolve(storeDir(projectPath), a.path)
-  try {
-    if (fs.lstatSync(p).isSymbolicLink()) return null
-  } catch {
-    /* missing: check the folder below */
-  }
-  let real: string
-  try {
-    real = fs.realpathSync(p)
-  } catch {
-    try {
-      real = path.join(fs.realpathSync(path.dirname(p)), path.basename(p))
-    } catch {
-      real = path.resolve(files, path.relative(path.join(storeDir(projectPath), 'files'), p))
-    }
-  }
-  return real.startsWith(files) ? real : null
 }
 
 /** Whether Open may launch it: an http(s) link, or a stored file of a known, non-executable type. */
 export function openable(a: Artifact): boolean {
-  if (a.url) return /^https?:\/\//i.test(a.url)
+  if (a.url) {
+    if (!/^https?:\/\//i.test(a.url) || /[\s"<>\\\x00-\x1f]/.test(a.url)) return false
+    try { return !!new URL(a.url).hostname } catch { return false }
+  }
+  if (process.platform === 'win32' && !/\.(png|jpe?g|gif|webp|mp4|mov|webm|md|txt|pdf|html?)$/i.test(a.path ?? '')) return false
   return !!a.mime && OPENABLE.has(a.mime)
 }
 
 /** Every artifact still in the store, newest first. Broken lines and lines of another version are skipped. */
 export function readArtifacts(projectPath: string): Artifact[] {
+  if (!safeStore(projectPath)) return []
   let text: string
   try {
     text = fs.readFileSync(indexFile(projectPath), 'utf8')
@@ -153,30 +169,33 @@ export function buildArtifacts(items: Artifact[], board: BoardFile | null, proje
     const milestone = (a.issue && byIssue.get(a.issue)) || (a.pr && byPr.get(a.pr)) || null
     return { ...a, milestone, day: dayLabel(a.time, now) }
   })
-  return { project, projects, missing: false, repo, items: views, counts, bytes, total: items.length, totalBytes }
+  return { project, projects, storeKey: '', canDelete: process.platform === 'darwin', missing: false, repo, items: views, counts, bytes, total: items.length, totalBytes }
 }
 
 const isImage = (a: Artifact) => (a.mime ?? '').startsWith('image/')
 const dataUrl = (file: string, mime: string) => `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`
 
-/** Makes a JPEG no wider or taller than `px` (macOS sips). */
-export function sipsThumb(src: string, out: string, px = 360): boolean {
+/** Makes a JPEG no wider or taller than `px`. */
+export function makeThumb(src: string, out: string, px = 360): boolean {
   try {
-    execFileSync('/usr/bin/sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '70', '-Z', String(px), src, '--out', out], { stdio: 'ignore', timeout: 15_000 })
+    if (process.platform === 'win32') windowsThumb(src, out, px)
+    else if (process.platform === 'darwin') execFileSync('/usr/bin/sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '70', '-Z', String(px), src, '--out', out], { stdio: 'ignore', timeout: 15_000 })
     return fs.existsSync(out)
   } catch {
     return false
   }
 }
 
-/** A small picture for an image artifact: a cached JPEG, or the image itself when that fails and it is at most 1.5 MB. */
-export function thumbOf(projectPath: string, a: Artifact, cacheDir: string, make: (src: string, out: string) => boolean = sipsThumb): string | null {
+/** A small picture for an image artifact: a cached JPEG, or the image itself when that fails and it is at most 200 KB. */
+export function thumbOf(projectPath: string, a: Artifact, cacheDir: string, make: (src: string, out: string) => boolean = makeThumb): string | null {
   if (a.kind === 'link' || !isImage(a) || a.missing) return null
   const src = fileOf(projectPath, a)
   if (!src || !fs.existsSync(src)) return null
-  const out = path.join(cacheDir, a.id.replace(/[^\w.-]/g, '_') + '.jpg')
+  const out = path.join(cacheDir, 'thumb-' + a.id.replace(/[^\w.-]/g, '_') + '.jpg')
   try {
-    if (fs.existsSync(out)) return dataUrl(out, 'image/jpeg')
+    if (fs.lstatSync(cacheDir, { throwIfNoEntry: false })?.isSymbolicLink()) return null
+    const cached = fs.lstatSync(out, { throwIfNoEntry: false })
+    if (cached) return cached.isFile() && cached.nlink === 1 ? dataUrl(out, 'image/jpeg') : null
     fs.mkdirSync(cacheDir, { recursive: true })
     if (a.mime !== 'image/svg+xml' && make(src, out)) return dataUrl(out, 'image/jpeg')
     return fs.statSync(src).size <= THUMB_MAX ? dataUrl(src, a.mime!) : null
@@ -202,16 +221,19 @@ export function previewOf(projectPath: string, a: Artifact): Preview {
   return { kind: 'none' }
 }
 
-/** Moves files to the macOS Trash through Finder in one call, so a mistake can be undone there. Returns the ones that left. */
-export function finderTrash(files: string[]): string[] {
+/** Moves files to the system trash in one call, so a mistake can be undone there. Returns the ones that left. */
+export function moveToTrash(files: string[]): string[] {
   const script = ['on run argv', 'set l to {}', 'repeat with p in argv', 'set end of l to (POSIX file (contents of p) as alias)', 'end repeat',
     'tell application "Finder" to delete l', 'end run']
   try {
-    execFileSync('/usr/bin/osascript', [...script.flatMap((l) => ['-e', l]), ...files], { stdio: 'ignore', timeout: 60_000 })
+    if (process.platform === 'darwin') execFileSync('/usr/bin/osascript', [...script.flatMap((l) => ['-e', l]), ...files], { stdio: 'ignore', timeout: 60_000 })
   } catch {
     /* some may still have gone: checked below */
   }
-  return files.filter((f) => !fs.existsSync(f))
+  return files.filter((f) => {
+    try { fs.lstatSync(f) } catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT' }
+    return false
+  })
 }
 
 const TRASH_BATCH = 50
@@ -234,9 +256,10 @@ function appendLines(file: string, lines: string[]): void {
   fs.appendFileSync(file, lead + lines.join(''))
 }
 
-/** Deletes artifacts: files go to the Trash (50 per Finder call), links only leave the index. Each batch's delete lines are
+/** Deletes artifacts: files go to the Trash (50 per call), links only leave the index. Each batch's delete lines are
  * written as soon as it is done, so a stop midway loses nothing. A path outside the store is refused. */
-export function deleteArtifacts(projectPath: string, ids: string[], trash: (files: string[]) => string[] = finderTrash): { deleted: number; bytes: number; failed: string[] } {
+export function deleteArtifacts(projectPath: string, ids: string[], trash: (files: string[]) => string[] = moveToTrash): { deleted: number; bytes: number; failed: string[] } {
+  if (process.platform !== 'darwin' && trash === moveToTrash) return { deleted: 0, bytes: 0, failed: ids }
   const live = new Map(readArtifacts(projectPath).map((a) => [a.id, a]))
   const failed: string[] = []
   const links: string[] = [], files: { id: string; file: string; size: number }[] = []

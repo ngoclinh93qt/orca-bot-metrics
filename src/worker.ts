@@ -2,10 +2,11 @@
 // It reads files (Claude Code and Codex transcripts, each project's factory run log, board and artifact store) and
 // writes its own cache in ~/.orca/state/bot-metrics. The one write outside that: when the owner deletes artifacts,
 // a delete line in the store's index and the files moved to the Trash. It sends nothing anywhere.
-import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { show } from './windows'
 import * as path from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { buildArtifacts, deleteArtifacts, fileOf, openable, previewOf, readArtifacts, storeDir, thumbOf } from './artifacts'
+import { buildArtifacts, deleteArtifacts, fileOf, openable, previewOf, readArtifacts, thumbOf } from './artifacts'
 import { buildBoard, readBoard } from './board'
 import { buildCanvas } from './canvas'
 import { dayOf, readRuns, scan, STATE_DIR, type Run, type Session } from './collect'
@@ -53,13 +54,23 @@ function projectPaths(): Map<string, string> {
   return paths
 }
 
-/** The repo path of the named project, or of the first project with an artifact store. */
-function artifactProject(project: unknown): { pick: string; repo: string; projects: string[] } {
+// Only the initial list may choose a default. Bind later requests to the same repository.
+function artifactProject(project: unknown, initial = false) {
   const paths = projectPaths()
   const projects = [...paths.keys()].sort()
-  const withStore = projects.filter((p) => readArtifacts(paths.get(p)!).length > 0)
-  const pick = typeof project === 'string' && paths.has(project) ? project : withStore[0] ?? projects[0] ?? ''
-  return { pick, repo: pick ? paths.get(pick)! : '', projects }
+  const pick = initial && project === undefined
+    ? projects.find((p) => readArtifacts(paths.get(p)!).length > 0) ?? projects[0] ?? ''
+    : typeof project === 'string' ? project : ''
+  const pathForProject = paths.get(pick) ?? ''
+  const ambiguous = sessions.some((s) => s.project === pick && s.projectPath && s.projectPath !== pathForProject)
+  const repo = ambiguous ? '' : pathForProject
+  const storeKey = repo ? createHash('sha256').update(JSON.stringify([pick, repo])).digest('hex') : ''
+  return { pick, repo, projects, storeKey }
+}
+
+function selectedRepo(project: unknown, storeKey: unknown): string {
+  const current = artifactProject(project)
+  return current.storeKey === storeKey ? current.repo : ''
 }
 
 const THUMBS = path.join(STATE_DIR, 'thumbs')
@@ -95,7 +106,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('artifacts.get', async ({ project, refresh }) => {
     await ensureScan(Boolean(refresh))
-    const { pick, repo, projects } = artifactProject(project)
+    const { pick, repo, projects, storeKey } = artifactProject(project, true)
     if (!repo) return { ...buildArtifacts([], null, pick, projects, Date.now()), missing: true }
     const items = readArtifacts(repo)
     const view = buildArtifacts(items, readBoard(repo), pick, projects, Date.now())
@@ -105,59 +116,55 @@ export default function activate(orca: OrcaWorkerApi): void {
       v.file = v.path ? fileOf(repo, v) : null
       v.thumb = !v.missing && (v.mime ?? '').startsWith('image/') ? true : null
     }
-    return view
+    return { ...view, storeKey }
   })
 
-  orca.panels.handle('artifacts.thumbs', async ({ project, ids }) => {
+  orca.panels.handle('artifacts.thumbs', async ({ project, storeKey, ids }) => {
     await ensureScan(false)
-    const { pick, repo } = artifactProject(project)
+    const repo = selectedRepo(project, storeKey)
     const out: Record<string, string | null> = {}
     if (!repo || !Array.isArray(ids)) return out
     const want = new Set(ids.slice(0, 24))
-    const dir = path.join(THUMBS, pick.replace(/[^\w.-]/g, '_'))
+    const dir = path.join(THUMBS, storeKey)
     for (const a of readArtifacts(repo)) if (want.has(a.id)) out[a.id] = thumbOf(repo, a, dir)
     return out
   })
 
-  orca.panels.handle('artifacts.preview', async ({ project, id }) => {
+  orca.panels.handle('artifacts.preview', async ({ project, storeKey, id }) => {
     await ensureScan(false)
-    const { repo } = artifactProject(project)
+    const repo = selectedRepo(project, storeKey)
     const a = repo ? readArtifacts(repo).find((x) => x.id === id) : undefined
     return a ? previewOf(repo, a) : { kind: 'none' as const }
   })
 
-  orca.panels.handle('artifacts.delete', async ({ project, ids }) => {
-    await ensureScan(false)
-    const { repo } = artifactProject(project)
-    if (!repo) throw new Error('That project is not known yet; refresh and try again.')
-    if (!Array.isArray(ids)) return { deleted: 0, bytes: 0, failed: [] }
-    return deleteArtifacts(repo, ids.filter((x): x is string => typeof x === 'string').slice(0, 1000))
+  orca.panels.handle('artifacts.delete', async ({ project, storeKey, ids }) => {
+    const requested = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string').slice(0, 1000) : []
+    if (process.platform !== 'darwin') return { deleted: 0, bytes: 0, failed: requested }
+    await ensureScan(true)
+    const repo = selectedRepo(project, storeKey)
+    if (!repo) return { deleted: 0, bytes: 0, failed: requested }
+    return deleteArtifacts(repo, requested)
   })
 
-  // Show in Finder / Open: only a file inside the store, or an http(s) link.
-  orca.panels.handle('artifacts.reveal', async ({ project, id }) => {
-    await ensureScan(false)
-    const { repo } = artifactProject(project)
+  // Show in the file manager / Open: only a file inside the store, or an http(s) link.
+  orca.panels.handle('artifacts.reveal', async ({ project, storeKey, id }) => {
+    await ensureScan(true)
+    const repo = selectedRepo(project, storeKey)
     const a = repo ? readArtifacts(repo).find((x) => x.id === id) : undefined
-    if (!repo) throw new Error('That project is not known yet; refresh and try again.')
     const f = a && !a.missing ? fileOf(repo, a) : null
-    execFile('/usr/bin/open', ['-R', f ?? storeDir(repo)], () => {})
-    return { ok: true as const }
+    return { ok: f ? await show(f, true) : false }
   })
 
-  orca.panels.handle('artifacts.open', async ({ project, id }) => {
-    await ensureScan(false)
-    const { repo } = artifactProject(project)
+  orca.panels.handle('artifacts.open', async ({ project, storeKey, id }) => {
+    await ensureScan(true)
+    const repo = selectedRepo(project, storeKey)
     const a = repo ? readArtifacts(repo).find((x) => x.id === id) : undefined
     if (!a) return { ok: false }
     // A link opens in the browser; a file of a known, safe type in its app; anything else (a build, an unknown
-    // type that could run) is only shown in Finder.
+    // type that could run) is only shown in the file manager.
     const file = a.url || a.missing ? null : fileOf(repo, a)
-    if (a.url && openable(a)) execFile('/usr/bin/open', [a.url], () => {})
-    else if (file && openable(a)) execFile('/usr/bin/open', [file], () => {})
-    else if (file) execFile('/usr/bin/open', ['-R', file], () => {})
-    else return { ok: false }
-    return { ok: true }
+    if (a.url && openable(a)) return { ok: await show(a.url) }
+    return { ok: file ? await show(file, !openable(a)) : false }
   })
 
   orca.panels.handle('session.get', async ({ id }) => {
