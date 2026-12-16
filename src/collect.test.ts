@@ -69,7 +69,7 @@ for (const ws of ['bot-reviewer-20261130T101045', 'bot-reviewer-20261202T124237-
 }
 
 // A run can also sit in an Orca workspace folder instead of <project>-wt: the name is the same, the folder before it is not.
-for (const dir of ['/Users/x/orca/workspaces/demo', 'C:\\Users\\x\\orca\\workspaces\\demo']) {
+for (const dir of ['/Users/x/orca/workspaces/demo', 'D:\\Users\\x 한글\\orca\\workspaces\\demo']) {
   test(`joins a run to its PR from an Orca workspace folder ${dir}`, async () => {
     const now = Date.now()
     const { home, project } = makeHome(now)
@@ -101,27 +101,28 @@ test('reads Windows paths: a Codex bot folder, a station prompt with a drive pat
     const codexFile = path.join(home, '.codex', 'sessions', '2026', '11', '30', 'rollout-s-codex.jsonl')
     const codex = fs.readFileSync(codexFile, 'utf8').split('\n')
     const meta = JSON.parse(codex[0])
-    meta.payload.cwd = 'C:\\Users\\x\\.orca\\bots\\big-head'
+    meta.payload.cwd = 'D:\\Users\\x 한글\\.orca\\bots\\big-head'
     codex[0] = JSON.stringify(meta)
     fs.writeFileSync(codexFile, codex.join('\n'))
     const claudeFile = path.join(home, '.claude', 'projects', '-Users-x--orca-bots-gilfoyle', 's-claude.jsonl')
     const claude = fs.readFileSync(claudeFile, 'utf8').split('\n')
     const first = JSON.parse(claude[0])
-    first.message.content = 'Project: demo (C:\\src\\demo, GitHub o/demo). Station: reviewer. Follow C:\\src\\demo/factory/RUN.md.'
+    first.message.content = 'Project: demo (C:\\src 한글 (work)\\demo, GitHub o/demo). Station: reviewer. Follow C:\\src 한글 (work)\\demo/factory/RUN.md.'
     claude[0] = JSON.stringify(first)
     const call = JSON.parse(claude[1])
-    call.message.content[0].input.command = 'cd C:\\src\\demo-wt\\bot-reviewer-20261130T101045 && factory\\bin\\verdict.sh 7 review pass r.md'
+    call.message.content[0].input.command = 'cd "C:\\src 한글 (work)\\demo-wt\\bot-reviewer-20261130T101045" && factory\\bin\\verdict.sh 7 review pass r.md'
     claude[1] = JSON.stringify(call)
     fs.writeFileSync(claudeFile, claude.join('\n'))
 
     const { sessions } = await scan(30, home)
     assert.deepEqual(sessions.map((s) => [s.prov, s.bot]).sort(), [['claude', 'gilfoyle'], ['codex', 'big-head']])
     const c = sessions.find((s) => s.prov === 'claude')!
-    assert.deepEqual([c.kind, c.project, c.projectPath], ['station:reviewer', 'demo', 'C:\\src\\demo'])
+    assert.deepEqual([c.kind, c.project, c.projectPath], ['station:reviewer', 'demo', 'C:\\src 한글 (work)\\demo'])
     // The worktree name still joins the run to its PR through the run log.
     assert.equal(c.ws, 'bot-reviewer-20261130T101045')
     const s = build({ sessions, runs: { demo: readRuns(project) }, days: 7, now, markers: [], scan: null, scanning: false })
     assert.deepEqual([s.prs.length, s.prs[0].pr, s.prs[0].exact], [1, 7, true])
+    assert.equal(s.totals.total, 12400 + 6570)
   } finally {
     fs.rmSync(home, { recursive: true, force: true })
   }
@@ -234,6 +235,27 @@ test("Orca's Look around runs are their own kind, with their own Optimize item i
     // The precheck item only covers the Codex QA station run now.
     const pre = s.where.insights.find((i: any) => i.id === 'noreply')
     assert.ok(pre && pre.now === 6570)
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('station paths end at unique GitHub metadata, not at punctuation in the folder', async () => {
+  const { home } = makeHome(Date.now())
+  try {
+    const file = path.join(home, '.claude/projects/-Users-x--orca-bots-gilfoyle/s-claude.jsonl')
+    const lines = fs.readFileSync(file, 'utf8').split('\n')
+    const first = JSON.parse(lines[0])
+    for (const [folder, expected] of [
+      ['/tmp/a(b', '/tmp/a(b'], ['D:/x (a (b))/demo', 'D:/x (a (b))/demo'], ['C:/a,b/demo', 'C:/a,b/demo'],
+      ['C:/a, GitHub x/y). Station: other. extra', ''], ['C:/a, GitHub x/y)/nested', ''], ['relative/path', ''], ['//remote/share', ''],
+    ]) {
+      first.message.content = 'Project: demo (' + folder + ', GitHub o/demo). Station: reviewer.'
+      lines[0] = JSON.stringify(first)
+      fs.writeFileSync(file, lines.join('\n'))
+      const { sessions } = await scan(30, home)
+      assert.equal(sessions.find((x) => x.prov === 'claude')!.projectPath, expected)
+    }
   } finally {
     fs.rmSync(home, { recursive: true, force: true })
   }

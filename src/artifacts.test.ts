@@ -151,8 +151,9 @@ test('a symlink never leads out of the store, for reading or deleting', () => {
   ])
   const files = path.join(repo, '.git', 'factory', 'artifacts', 'files')
   fs.mkdirSync(path.join(files, 'd'), { recursive: true })
-  fs.symlinkSync(path.join(outside, 'key'), path.join(files, 'd', 'key'))
-  fs.symlinkSync(outside, path.join(files, 'ln'))
+  if (process.platform === 'win32') fs.symlinkSync(outside, path.join(files, 'd', 'key'), 'junction')
+  else fs.symlinkSync(path.join(outside, 'key'), path.join(files, 'd', 'key'))
+  fs.symlinkSync(outside, path.join(files, 'ln'), process.platform === 'win32' ? 'junction' : 'dir')
   const trashed: string[] = []
   try {
     const items = readArtifacts(repo)
@@ -204,6 +205,35 @@ test('a delete line never glues onto a last line that lost its newline', () => {
     const lines = fs.readFileSync(idx, 'utf8').split('\n')
     assert.equal(JSON.parse(lines[2]).op, 'delete')
     assert.deepEqual(readArtifacts(repo), [])
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test('Windows rejects disguised executables, streams, absolute paths and directories', () => {
+  if (process.platform !== 'win32') return
+  const repo = store([], { 'files/d/a.txt': 'ok' })
+  try {
+    for (const url of ['https://', 'https://x/" bad', 'file:///C:/example.txt'])
+      assert.equal(openable({ url } as Artifact), false)
+    assert.equal(openable({ path: 'files/a.cmd', mime: 'text/plain' } as Artifact), false)
+    for (const p of ['files/d', 'files/d/a.txt:stream', 'files/NUL.txt', path.join(repo, '.git/factory/artifacts/files/d/a.txt')])
+      assert.equal(fileOf(repo, { path: p }), null)
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test('Windows makes a JPEG from a literal Unicode path and keeps the source when deletion is refused', () => {
+  if (process.platform !== 'win32') return
+  const name = "files/한 글 & [x] ' $(exit).png"
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+  const repo = store([add('p', '', { path: name, kind: 'media', mime: 'image/png' })], { [name]: png })
+  try {
+    const [a] = readArtifacts(repo)
+    assert.ok(thumbOf(repo, a, path.join(repo, 'cache'))?.startsWith('data:image/jpeg;base64,/9j/'))
+    assert.deepEqual(deleteArtifacts(repo, ['p']), { deleted: 0, bytes: 0, failed: ['p'] })
+    assert.equal(readArtifacts(repo)[0].missing, false)
   } finally {
     fs.rmSync(repo, { recursive: true, force: true })
   }

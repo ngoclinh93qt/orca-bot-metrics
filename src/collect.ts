@@ -39,7 +39,7 @@ export type { Run }
 
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
-const CACHE_VERSION = 6
+const CACHE_VERSION = 8
 export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
 const CACHE_FILE = path.join(STATE_DIR, 'cache.json')
 const BOT_NAMES: Record<string, string> = { monicai: 'Monica', 'big-head': 'Big Head' }
@@ -57,7 +57,7 @@ export function dayOf(ms: number): string {
 }
 
 // The project path is a POSIX one or a Windows one (C:\x or C:/x).
-const STATION_RE = /Project: (\S+) \((\/[^,)]+|[A-Za-z]:[\\/][^,)]+),.*?Station: ([\w-]+)/
+const STATION_RE = /Project: (\S+) \(((?:\/(?![\\/])|[A-Za-z]:[\\/])[^\r\n]+?), GitHub [\w.-]+\/[\w.-]+\)\.?\s+Station: ([\w-]+)/
 // The run's folder, under <project>-wt or an Orca workspace folder. Read from the raw JSON line, where a
 // Windows path's backslashes are doubled: -wt\\bot-….
 const WS_RE = /[\\/](bot-[a-z-]+-\d{8}T\d{6}(?:-\d+-\d+)?)(?![\w-])/
@@ -77,7 +77,10 @@ const LOOK_AROUND = 'Look around: find what is waiting on your owner'
 function classify(first: string): { kind: string; project: string; projectPath: string } {
   if (first.includes(LOOK_AROUND)) return { kind: 'lookaround', project: '', projectPath: '' }
   const m = STATION_RE.exec(first)
-  if (m) return { kind: 'station:' + m[3], project: m[1], projectPath: m[2] }
+  // A second metadata delimiter could be part of the path or a conflicting header.
+  if (m && first.match(/, GitHub [\w.-]+\/[\w.-]+\)/g)?.length === 1) {
+    return { kind: 'station:' + m[3], project: m[1], projectPath: m[2] }
+  }
   const n = /Nhịp alarm run \((\S+)\)/.exec(first) ?? /Lượt báo động của Nhịp \((\S+)\)/.exec(first)
   if (n) return { kind: 'station:nhip', project: n[1], projectPath: '' }
   return { kind: 'chat', project: '', projectPath: '' }

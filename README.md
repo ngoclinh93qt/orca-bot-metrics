@@ -97,10 +97,11 @@ daily stuck report. Without the file the view says how to get it.
 
 Press `a` for everything the bots made, in one place: release builds, designs, images and clips, reviews and
 other docs, pages and links. Tabs split it by kind with counts; filters pick a milestone (through the board), a bot
-or a time; search finds titles, issues, PRs and bots; a bar shows the space each kind takes on this Mac. Cards are
+or a time; search finds titles, issues, PRs and bots; a bar shows the space each kind takes on this computer. Cards are
 grouped by day, with thumbnails. Click one for a preview (the image or clip, the doc rendered, the page in a
-sandboxed frame) and its details, then Open, Show in Finder, Copy path or Delete. Select mode deletes many at once;
-it always asks first, files go to the macOS Trash (so a mistake can be undone there) and links only leave the list.
+sandboxed frame) and its details, then Open, Show in folder or Copy path. Windows leaves files and the index unchanged.
+On macOS, Delete also supports multiple items in Select mode. It always asks first. Files go to the Trash.
+Links only leave the list.
 It reads `<project>/.git/factory/artifacts/`, an open format kept in this repo,
 [spec/bot-artifacts](spec/bot-artifacts/README.md); Orca Bot Factory's bots add to it with `artifact.sh add`.
 

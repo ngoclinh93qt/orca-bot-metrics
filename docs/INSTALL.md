@@ -76,7 +76,7 @@ These two views follow tasks through a run log: one JSON line per pipeline step,
 ```
 
 Bot Metrics finds a project from the first prompt of a station run, which must start with
-`Project: <name> (<repo path>, …) Station: <station>`. Orca Bot Factory's scheduler writes both the
+`Project: <name> (<repo path>, GitHub <owner>/<repo>). Station: <station>`. Orca Bot Factory's scheduler writes both the
 prompt and the log, so with the factory installed this needs no setup.
 
 ## Update and remove
@@ -107,3 +107,12 @@ orca plugin test .                  # attribution, collector, canvas and worker 
 orca plugin dev load .              # load the folder as a development plugin
 orca plugin open local.bot-metrics --panel bot-metrics
 ```
+
+### Windows artifact actions
+
+Open uses the default app for recognized documents and media. Other files are
+shown in Explorer. JPEG thumbnails use Windows PowerShell and System.Drawing.
+If conversion is unavailable, small images can still be displayed directly.
+
+Artifact deletion is disabled on Windows, including links and missing files.
+The worker leaves the files and index unchanged. Finder Trash remains available on macOS.
