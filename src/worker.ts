@@ -8,6 +8,7 @@ import * as path from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { buildArtifacts, deleteArtifacts, fileOf, openable, previewOf, readArtifacts, storeDir, thumbOf } from './artifacts'
 import { buildBoard, readBoard } from './board'
+import { budgetOf, cleanBudget } from './budget'
 import { buildCanvas } from './canvas'
 import { readChanges } from './changes'
 import { leaveFocus, openFactory } from './factory'
@@ -15,6 +16,7 @@ import { dayOf, readRuns, scan, STATE_DIR, type Progress, type Run, type Session
 import { build, sessionDetail, type Filter, type Marker, type Summary } from './summary'
 
 const MARKERS = 'markers'
+const BUDGET = 'budget'
 const SCAN_DAYS = 30 // enough for a 14-day view plus the 14 days before it
 const FRESH_MS = 60_000
 const WAIT_MS = 1500 // how long metrics.get waits for a scan before it answers with what is read so far
@@ -103,7 +105,9 @@ export default function activate(orca: OrcaWorkerApi): void {
     const f = cleanFilter(filter)
     const now = Date.now()
     const notes = [...(await markers(orca)), ...changeNotes(f.project, now)].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
-    return build({ sessions, runs: runLogs(), days: span, now, markers: notes, scan: stats, scanning, filter: f })
+    const out = build({ sessions, runs: runLogs(), days: span, now, markers: notes, scan: stats, scanning, filter: f })
+    out.budget = budgetOf(sessions, cleanBudget(await orca.storage.get(BUDGET)), now)
+    return out
   })
 
   orca.panels.handle('canvas.get', async ({ hours, project, refresh }) => {
@@ -201,6 +205,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     await ensureScan(false)
     const s = sessions.find((x) => x.id === id)
     return s ? sessionDetail(s) : null
+  })
+
+  orca.panels.handle('budget.set', async (input) => {
+    const b = cleanBudget(input)
+    await orca.storage.set(BUDGET, b)
+    return b
   })
 
   orca.panels.handle('markers.add', async ({ label, day }) => {

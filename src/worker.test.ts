@@ -48,6 +48,14 @@ test('answers the panel with a summary and keeps dated notes in storage', async 
     await worker.request('markers.remove', { day: today, label: '#12: QA reads less' })
     assert.equal((await worker.request('metrics.get', { days: 7 })).markers.length, 1)
     assert.equal((await worker.request('metrics.get', { days: 7, filter: { project: 'other' } })).markers.length, 0)
+    // The weekly budget: off until set, then this week's spend and forecast come with the numbers.
+    assert.equal(s.budget, null)
+    const day = new Date(Date.now() - 2 * 3_600_000).getDay() // a week that started before the fixture's runs
+    assert.deepEqual(await worker.request('budget.set', { total: 1e9, startDay: day, stations: { QA: 5e8 } }), { total: 1e9, startDay: day, stations: { QA: 5e8 } })
+    const b = (await worker.request('metrics.get', { days: 7 })).budget
+    assert.ok(b && b.spent > 0 && b.settings.total === 1e9 && b.stations[0].key === 'QA')
+    await worker.request('budget.set', { total: 0, startDay: 1, stations: {} })
+    assert.equal((await worker.request('metrics.get', { days: 7 })).budget, null)
     assert.deepEqual(worker.refusals, [])
     await worker.deactivate()
   } finally {

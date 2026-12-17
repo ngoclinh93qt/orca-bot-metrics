@@ -54,6 +54,11 @@ first, the runs that went on after the reset and what that cost, and the new run
 after it. Hits and resets are marked on the timeline (red and green), and Optimize says what the wake-up cost.
 Claude Code only for now: its transcripts record the limit and its reset time.
 
+**This week** shows the week's spend against a weekly token budget you set under Optimize (a total, and optionally
+one per station, like `Review=150M`), with a straight-line forecast to the end of the week. Pick the day your
+account's weekly limit resets as the start of the week. When the forecast is over budget, Optimize lists the
+ideas that would bring it back under. The budget is kept in the plugin's own storage on this machine.
+
 <img src="docs/images/usage.jpg" alt="Usage view" width="100%">
 
 ## Optimize
@@ -188,10 +193,11 @@ a file's base name), never prompt or reply text.
 - `src/canvas.ts` builds the canvas: stages, tasks, moves and each bot's runs
 - `src/board.ts` builds the Milestones view from `board.json` and the runs' token totals
 - `src/artifacts.ts` reads the artifact store, makes thumbnails and previews, and deletes to the Trash
+- `src/budget.ts` works out this week's spend and forecast against the weekly budget
 - `src/limits.ts` finds limit hits in transcripts and groups them by limit and reset
 - `src/changes.ts` reads a factory's changelog as Notes
 - `src/factory.ts` opens Bot Factory's Team view and leaves it the bot to show
-- `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `factory.open`, `board.get`, `artifacts.*`, `session.get`, `markers.*`); `src/protocol.ts` types them
+- `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `factory.open`, `board.get`, `artifacts.*`, `session.get`, `budget.set`, `markers.*`); `src/protocol.ts` types them
 - `spec/bot-run-log/` is the run log standard: the spec, the JSON Schema, examples and a checker
 - `spec/bot-board/` describes `board.json`, the milestones and tasks file
 - `spec/bot-artifacts/` describes the artifact store
@@ -214,7 +220,7 @@ orca plugin open local.bot-metrics --panel bot-metrics
 Proposals open for discussion. Comment on the issue before starting a PR.
 
 - [x] [Show what a long pause costs (cache re-writes after idle)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/12)
-- [ ] [A weekly token budget with a forecast](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/13)
+- [x] [A weekly token budget with a forecast](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/13)
 - [x] [Show limit hits and what wakes up at the reset](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/14)
 - [x] [Read the factory's changelog as Notes for Did it work?](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/15)
 - [ ] [Count local Claude Code threads, not only Orca bots (discussion)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/16)

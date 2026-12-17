@@ -1,6 +1,7 @@
 // The panel <-> worker contract, declared once: panel/app.js and src/worker.ts both follow it.
 import type { ArtifactsView, Preview } from './artifacts'
 import type { BoardView } from './board'
+import type { BudgetSettings } from './budget'
 import type { CanvasData } from './canvas'
 import type { Filter, SessionDetail, Summary } from './summary'
 
@@ -27,6 +28,8 @@ declare module 'orca' {
     'artifacts.delete': { input: { project?: string; ids: string[] }; output: { deleted: number; bytes: number; failed: string[] } }
     'artifacts.reveal': { input: { project?: string; id: string }; output: { ok: true } }
     'artifacts.open': { input: { project?: string; id: string }; output: { ok: boolean } }
+    /** Sets the weekly token budget (total 0 and no stations: off). Answers the cleaned settings. */
+    'budget.set': { input: BudgetSettings; output: BudgetSettings }
     'markers.add': { input: { label: string; day?: string }; output: { ok: true } }
     'markers.remove': { input: { day: string; label: string }; output: { ok: true } }
   }

@@ -1,6 +1,7 @@
 // Turns scanned sessions and factory run logs into the tables the panel draws. Pure functions.
 import { CATS, type Step } from './attrib'
 import { botName, dayOf, total, type Run, type Session, type Tok } from './collect'
+import type { BudgetView } from './budget'
 import { limitGroups, WAKE_MS, type LimitGroup } from './limits'
 
 export type Totals = {
@@ -106,6 +107,8 @@ export type Summary = {
   series: Series
   /** Limits the bots hit in the span, newest first (src/limits.ts). */
   limits: LimitGroup[]
+  /** This week against the owner's weekly budget, when one is set (src/budget.ts). */
+  budget?: BudgetView | null
   cats: readonly string[]
   markers: Marker[]
   scan: { files: number; reused: number; ms: number; total?: number } | null // total: while scanning, files to read

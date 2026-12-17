@@ -279,6 +279,12 @@
   .btn.pri { background: var(--org); border-color: var(--org); color: #111; font-weight: 600; }
   .note-form { display: flex; gap: 8px; }
   .note-form input { flex: 1; min-width: 0; }
+  .bud-form { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 10px; align-items: center; }
+  .bud-form label { color: var(--mu); font-size: 12px; }
+  .bud-form .acts { grid-column: 2; display: flex; gap: 8px; }
+  .bud { position: relative; height: 14px; border-radius: 4px; background: var(--pn2); margin: 8px 0 6px; overflow: visible; }
+  .bud i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+  .bud b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--tx); }
 
   #tip { position: fixed; pointer-events: none; z-index: 20; background: var(--pn2); color: var(--tx); border: 1px solid var(--line2); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     font-size: 11.5px; padding: 7px 9px; border-radius: 8px; max-width: 320px; opacity: 0; transition: opacity 0.08s; white-space: pre-line; font-family: var(--mono); }
@@ -426,6 +432,8 @@
   }
   const VIEWS = [['usage', 'Usage'], ['optimize', 'Optimize'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['board', 'Milestones'], ['files', 'Artifacts'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
 
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  const B2 = { total: null, day: 1, st: '', msg: '' } // the budget form while it is edited (null: not yet from the worker)
   const S = { view: 'usage', days: 7, filter: {}, data: null, loading: false, err: '', open: {}, small: false, sess: null, sessLoading: false, at: -1, playing: false, timer: 0, note: '', anim: true }
   const C = { hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false, toast: '', opening: false }
 
@@ -811,6 +819,7 @@
       ${kpi('var(--pnk)', 'Start-up', fmt(w.startupAvg), 'context per run, every call')}
       ${kpi('var(--red)', 'No work', fmt(t.noreplyTokens), `${int(t.noreplySessions)} runs ended NO_REPLY`)}
     </div>`
+    if (d.budget) h += panel('This week', d.budget.over && !d.budget.early ? 'var(--red)' : 'var(--grn)', budgetBody(d.budget), `${esc(DAYS[d.budget.settings.startDay])} to ${esc(DAYS[(d.budget.settings.startDay + 6) % 7])} · <button class="linkb" style="margin:0" data-act="view" data-v="optimize">change</button>`)
     h += panel('Usage · timeline', 'var(--grn)', timeline(d), `${S.days === 1 ? 'hourly' : (d.series.step / 3600000) + 'h buckets'}`, true)
     if (d.limits && d.limits.length) h += panel('Limit hits', 'var(--red)', limitsTable(d.limits), `red: hit · green: reset · new runs = started within 15 min of the reset`)
     h += panel('Where tokens go', 'var(--tea)', whereTable(w, 7) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="where">All categories and what to change →</button></div>`)
@@ -819,12 +828,89 @@
     if (w.insights.length) h += panel('Biggest savings', 'var(--yel)', savingsTable(w.insights.slice(0, 4)) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="optimize">Every idea with what to do →</button></div>`)
     return h
   }
+  // ---------- weekly budget ----------
+  const tok = (n) => (n >= 1e9 ? +(n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? +(n / 1e3).toFixed(0) + 'k' : String(n))
+  function parseTok(t) {
+    const m = /^\s*(\d+(?:\.\d+)?)\s*([kmb])?\s*$/i.exec(t || '')
+    return m ? Math.round(Number(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[2] || '').toLowerCase()] || 1)) : NaN
+  }
+  function budBar(spent, forecast, budget) {
+    const top = Math.max(spent, forecast, budget, 1)
+    const col = forecast > budget ? 'var(--red)' : 'var(--grn)'
+    return `<div class="bud" data-tip="spent ${fmt(spent)} · forecast ${fmt(forecast)} · budget ${fmt(budget)}"><i style="width:${pct(forecast, top)}%;background:${col};opacity:.25"></i><i style="width:${pct(spent, top)}%;background:${col}"></i><b style="left:${pct(budget, top)}%"></b></div>`
+  }
+  function budgetBody(b) {
+    const t = b.settings.total
+    const gone = p1(100 * b.elapsed)
+    let h = ''
+    if (t) {
+      h += `<p class="bigline">Spent <b>${fmt(b.spent)}</b> of ${fmt(t)} with ${gone} of the week gone. ${b.early ? 'It is too early in the week for a forecast.' : `At this pace the week ends at <b style="color:${b.over ? 'var(--red)' : 'var(--grn)'}">${fmt(b.forecast)}</b>${b.over ? `, ${fmt(b.over)} over the budget.` : ', under the budget.'}`}</p>`
+      h += `<div style="padding:0 14px 10px">${budBar(b.spent, b.early ? b.spent : b.forecast, t)}<div class="legend"><span><i class="sw" style="background:var(--grn)"></i>spent</span><span><i class="sw" style="background:var(--grn);opacity:.3"></i>forecast, straight line</span><span><i class="sw" style="background:var(--tx);width:3px"></i>budget</span></div></div>`
+    }
+    if (b.stations.length) {
+      h += `<div class="tbl" style="--cols:minmax(110px,1fr) 70px 80px 80px minmax(90px,1.2fr)"><div class="h"><span>Station</span><span class="num">Spent</span><span class="num">Forecast</span><span class="num">Budget</span><span></span></div>
+        ${b.stations.map((x) => `<div class="r"><span style="font-family:var(--sans)">${esc(x.key)}</span><span class="num y">${fmt(x.spent)}</span><span class="num" style="color:${!b.early && x.forecast > x.budget ? 'var(--red)' : 'inherit'}">${b.early ? '–' : fmt(x.forecast)}</span><span class="num">${fmt(x.budget)}</span><span>${budBar(x.spent, b.early ? x.spent : x.forecast, x.budget)}</span></div>`).join('')}</div>`
+    }
+    return h
+  }
+  /** The saving ideas, largest first, that together would bring the week's forecast back under budget. */
+  function budgetIdeas(d) {
+    const b = d.budget
+    if (!b || !b.over || b.early) return ''
+    const left = Math.max(0, (b.to - Date.now()) / 86400000)
+    let got = 0
+    const pick = []
+    for (const i of d.where.insights) {
+      if (got >= b.over) break
+      const s = (i.save / d.days) * left
+      if (s <= 0) continue
+      pick.push([i, s])
+      got += s
+    }
+    if (!pick.length) return `<p class="mu" style="margin:0 14px 12px">The week is heading ${fmt(b.over)} over the budget, and no saving idea is large enough to show.</p>`
+    return `<p style="margin:0 14px 6px">The week is heading <b>${fmt(b.over)}</b> over the budget. ${got >= b.over ? `Doing these ${pick.length === 1 ? 'one' : pick.length} for the ${left.toFixed(1)} days left would bring it back under:` : `Even all of these for the ${left.toFixed(1)} days left save about ${fmt(got)}; the rest needs fewer runs:`}</p>
+      <div class="tbl" style="--cols:minmax(200px,1fr) 90px"><div class="h"><span>Idea</span><span class="num">Saves this week ≈</span></div>${pick.map(([i, v]) => `<div class="r"><span style="font-family:var(--sans)">${esc(i.title)}</span><span class="num g" style="font-weight:700">${fmt(v)}</span></div>`).join('')}</div>`
+  }
+  function budgetPanel(d) {
+    const b = d.budget
+    if (B2.total === null) {
+      const st = b ? b.settings : { total: 0, startDay: 1, stations: {} }
+      B2.total = st.total ? tok(st.total) : ''
+      B2.day = st.startDay
+      B2.st = Object.entries(st.stations).map(([k, v]) => k + '=' + tok(v)).join(', ')
+    }
+    const form = `<form class="bud-form" data-form="budget">
+      <label for="bud-total">Tokens a week</label><input type="text" id="bud-total" placeholder="e.g. 500M, or empty for none" value="${esc(B2.total)}"/>
+      <label for="bud-day">Week starts</label><select id="bud-day">${DAYS.map((n, i) => `<option value="${i}" ${B2.day === i ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <label for="bud-st">Per station</label><input type="text" id="bud-st" placeholder="optional, e.g. Review=150M, QA=80M" value="${esc(B2.st)}"/>
+      <div class="acts"><button class="btn pri" type="submit">Save</button>${b ? '<button class="btn" type="button" data-act="budoff">Turn off</button>' : ''}<span class="mu" style="align-self:center;font-size:12px">${esc(B2.msg)}</span></div></form>`
+    const about = `<p class="mu" style="margin-top:0">Set how many tokens the bots may spend in a week. Usage then shows this week's spend and a straight-line forecast, and this view says which ideas bring the forecast back under it. Pick the day your account's weekly limit resets. Kept in this plugin's storage on this machine.</p>`
+    return panel('Weekly budget', 'var(--org)', (b ? budgetBody(b) + budgetIdeas(d) : '') + `<div class="bd">${about}${form}</div>`, b ? 'this week' : 'off')
+  }
+  async function saveBudget(off) {
+    const total = off ? 0 : B2.total.trim() ? parseTok(B2.total) : 0
+    const stations = {}
+    if (!off) for (const part of B2.st.split(',').map((x) => x.trim()).filter(Boolean)) {
+      const m = /^(.+?)\s*=\s*(.+)$/.exec(part), v = m ? parseTok(m[2]) : NaN
+      if (!m || !(v > 0)) { B2.msg = `Not understood: "${part}". Write Station=150M.`; render(); return }
+      stations[m[1].trim()] = v
+    }
+    if (Number.isNaN(total)) { B2.msg = 'Write the budget as a number of tokens, like 500M or 1.5B.'; render(); return }
+    try {
+      await call('budget.set', { total, startDay: B2.day, stations }, 10000)
+      B2.total = null
+      B2.msg = off || (!total && !Object.keys(stations).length) ? 'Budget off.' : 'Saved.'
+      await load(false)
+    } catch (e) { B2.msg = errText(e); render() }
+  }
+
   const LIMIT = { '5h': '5-hour limit', week: 'Weekly limit', model: 'Model limit', limit: 'Limit' }
+  const runsN = (n) => n + (n === 1 ? ' run' : ' runs')
   function limitsTable(list) {
     return `<div class="tbl" style="--cols:96px minmax(100px,1fr) minmax(110px,1fr) 96px minmax(110px,1fr) minmax(110px,1fr);--ncols:84px minmax(80px,1fr) minmax(90px,1fr) minmax(90px,1fr)"><div class="h"><span>Hit</span><span>Limit</span><span>Stopped (spent before)</span><span class="hide-n">Reset</span><span>Resumed after it</span><span class="hide-n">New runs</span></div>
-      ${list.map((g) => `<div class="r"><span class="s">${esc(dt(g.at))}</span><span style="font-family:var(--sans)">${esc(LIMIT[g.kind] || g.kind)}</span><span>${g.runs} runs · <b>${fmt(g.before)}</b></span>
+      ${list.map((g) => `<div class="r"><span class="s">${esc(dt(g.at))}</span><span style="font-family:var(--sans)">${esc(LIMIT[g.kind] || g.kind)}</span><span>${runsN(g.runs)} · <b>${fmt(g.before)}</b></span>
         <span class="s hide-n" ${g.resetSeen ? 'data-tip="No reset time recorded: the first resumed call"' : ''}>${g.reset ? esc(dt(g.reset)) + (g.resetSeen ? ' ~' : '') : '–'}</span>
-        <span style="${g.after ? 'color:var(--red)' : ''}">${g.resumed} runs · <b>${fmt(g.after)}</b></span><span class="hide-n">${g.woke} runs · ${fmt(g.wokeTokens)}</span></div>`).join('')}</div>`
+        <span style="${g.after ? 'color:var(--red)' : ''}">${runsN(g.resumed)} · <b>${fmt(g.after)}</b></span><span class="hide-n">${runsN(g.woke)} · ${fmt(g.wokeTokens)}</span></div>`).join('')}</div>`
   }
   const kpi = (c, l, v, s) => `<div class="kpi" style="--c:${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`
 
@@ -932,7 +1018,7 @@
   const EFF = { quick: ['Quick fix', 'var(--grn)'], medium: ['Some work', 'var(--yel)'], bigger: ['Bigger change', 'var(--org)'] }
   function optimizeView(d) {
     const w = d.where, ins = w.insights
-    if (!ins.length) return panel('Optimize', 'var(--grn)', empty('Nothing big to cut', '<p>No saving idea is worth more than 0.3% of the tokens in this span.</p>'))
+    if (!ins.length) return panel('Optimize', 'var(--grn)', empty('Nothing big to cut', '<p>No saving idea is worth more than 0.3% of the tokens in this span.</p>')) + budgetPanel(d)
     const save = ins.reduce((a, i) => a + i.save, 0)
     const quick = ins.filter((i) => i.effort === 'quick').reduce((a, i) => a + i.save, 0)
     const span = S.days === 1 ? 'today' : 'in ' + S.days + ' days'
@@ -949,6 +1035,7 @@
       <div class="gauge">${gauge}<i style="flex:1;background:transparent"></i></div>
       <div class="legend"><span><i class="sw" style="background:var(--grn)"></i>Quick fix</span><span><i class="sw" style="background:var(--yel)"></i>Some work</span><span><i class="sw" style="background:var(--org)"></i>Bigger change</span><span class="mu">bar = all tokens ${span}</span></div>`, 'rough estimates · ideas overlap', true)
     h += `<div class="ideas">${ins.map((i, n) => ideaCard(i, n, w.total)).join('')}</div>`
+    h += budgetPanel(d)
     h += didItWork(d)
     return h
   }
@@ -1514,21 +1601,24 @@
     if (a === 'live') { const on = !C.live; setLive(on); if (on) loadCanvas(true, true); render(); return }
     if (a === 'fit') { C.fitted = false; applyView(); return }
     if (a === 'zin' || a === 'zout') { const r = document.getElementById('cv').getBoundingClientRect(); zoomAt(a === 'zin' ? 1.25 : 0.8, r.width / 2, r.height / 2); return }
+    if (a === 'budoff') { saveBudget(true); return }
     if (a === 'unmark') call('markers.remove', { day: el.dataset.day, label: el.dataset.label }, 10000).then(() => load(false))
   })
   app.addEventListener('change', (e) => {
     if ((e.target.dataset.act || '').startsWith('af') && afChange(e.target.dataset.act, e.target)) return
+    if (e.target.id === 'bud-day') { B2.day = Number(e.target.value) || 0; return }
     if (e.target.dataset.act === 'bproject') { B.project = e.target.value; loadBoard(false); return }
     if (e.target.dataset.act === 'project') { C.project = e.target.value; C.T = null; C.fitted = false; loadCanvas(false) }
   })
   app.addEventListener('submit', (e) => {
     e.preventDefault()
+    if (e.target.dataset.form === 'budget') { saveBudget(false); return }
     const label = (S.note || '').trim()
     if (!label) return
     S.note = ''
     call('markers.add', { label }, 10000).then(() => load(false))
   })
-  app.addEventListener('input', (e) => { if (e.target.id === 'note') S.note = e.target.value; if (e.target.id === 'afq') { A.q = e.target.value; render() } })
+  app.addEventListener('input', (e) => { if (e.target.id === 'bud-total') B2.total = e.target.value; if (e.target.id === 'bud-st') B2.st = e.target.value; if (e.target.id === 'note') S.note = e.target.value; if (e.target.id === 'afq') { A.q = e.target.value; render() } })
 
   // Canvas pan, zoom and the time scrubber.
   const drag = { on: false, moved: false, x: 0, y: 0, scrub: false }
