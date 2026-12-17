@@ -4,7 +4,7 @@ import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { makeHome } from './fixture'
 
 test('answers the panel with a summary and keeps dated notes in storage', async () => {
-  const { home } = makeHome(Date.now())
+  const { home, project } = makeHome(Date.now())
   process.env.BOT_METRICS_HOME = home
   try {
     const main = await import('./worker')
@@ -39,6 +39,15 @@ test('answers the panel with a summary and keeps dated notes in storage', async 
     assert.deepEqual(again.markers, [{ day: '2026-11-30', label: 'QA moved to Sol' }])
     await worker.request('markers.remove', { day: '2026-11-30', label: 'QA moved to Sol' })
     assert.deepEqual((await worker.request('metrics.get', { days: 7 })).markers, [])
+    // A factory changelog entry shows as a note of its own, which the panel cannot remove.
+    const today = new Date().toISOString().slice(0, 10)
+    fs.mkdirSync(`${project}/factory/changelog`, { recursive: true })
+    fs.writeFileSync(`${project}/factory/changelog/${today}-12.md`, `${today} · owner (#12) · why · QA reads less · measure\n`)
+    const fac = (await worker.request('metrics.get', { days: 7, refresh: true })).markers
+    assert.deepEqual(fac, [{ day: today, label: '#12: QA reads less', src: 'factory', project: 'demo', ref: '#12' }])
+    await worker.request('markers.remove', { day: today, label: '#12: QA reads less' })
+    assert.equal((await worker.request('metrics.get', { days: 7 })).markers.length, 1)
+    assert.equal((await worker.request('metrics.get', { days: 7, filter: { project: 'other' } })).markers.length, 0)
     assert.deepEqual(worker.refusals, [])
     await worker.deactivate()
   } finally {

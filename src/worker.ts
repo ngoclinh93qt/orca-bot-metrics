@@ -1,5 +1,5 @@
 // The plugin's worker: scans the bots' transcripts on this machine and answers the panel.
-// It reads files (Claude Code and Codex transcripts, each project's factory run log, board and artifact store) and
+// It reads files (Claude Code and Codex transcripts, each project's factory run log, changelog, board and artifact store) and
 // writes its own cache in ~/.orca/state/bot-metrics. Its other writes: a one-line note for Bot Factory
 // (.git/factory/team-focus.json) when the owner asks to see a bot there, and, when the owner deletes artifacts,
 // a delete line in the store's index and the files moved to the Trash. It sends nothing anywhere.
@@ -9,6 +9,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { buildArtifacts, deleteArtifacts, fileOf, openable, previewOf, readArtifacts, storeDir, thumbOf } from './artifacts'
 import { buildBoard, readBoard } from './board'
 import { buildCanvas } from './canvas'
+import { readChanges } from './changes'
 import { leaveFocus, openFactory } from './factory'
 import { dayOf, readRuns, scan, STATE_DIR, type Progress, type Run, type Session } from './collect'
 import { build, sessionDetail, type Filter, type Marker, type Summary } from './summary'
@@ -55,6 +56,14 @@ async function markers(orca: OrcaWorkerApi): Promise<Marker[]> {
   return Array.isArray(v) ? (v as Marker[]) : []
 }
 
+/** Change notes from each project's factory changelog (only the filtered project's, when there is one). */
+function changeNotes(project: string | undefined, now: number): Marker[] {
+  const since = dayOf(now - SCAN_DAYS * 86_400_000)
+  const out: Marker[] = []
+  for (const [name, repo] of projectPaths()) if (!project || project === name) out.push(...readChanges(repo, name, since))
+  return out
+}
+
 function runLogs(): Record<string, Run[]> {
   const runs: Record<string, Run[]> = {}
   for (const s of sessions) if (s.project && s.projectPath && !(s.project in runs)) runs[s.project] = readRuns(s.projectPath)
@@ -91,7 +100,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     const scanning = await scanFor(Boolean(refresh), WAIT_MS)
     const p = progress
     const stats = !scanning ? lastStats : p ? { files: p.done, reused: p.reused, ms: p.ms, total: p.total } : null
-    return build({ sessions, runs: runLogs(), days: span, now: Date.now(), markers: await markers(orca), scan: stats, scanning, filter: cleanFilter(filter) })
+    const f = cleanFilter(filter)
+    const now = Date.now()
+    const notes = [...(await markers(orca)), ...changeNotes(f.project, now)].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+    return build({ sessions, runs: runLogs(), days: span, now, markers: notes, scan: stats, scanning, filter: f })
   })
 
   orca.panels.handle('canvas.get', async ({ hours, project, refresh }) => {

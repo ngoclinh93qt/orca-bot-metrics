@@ -85,7 +85,8 @@ export type SessionDetail = {
   steps: Step[]
   stepsCut: boolean
 }
-export type Marker = { day: string; label: string }
+/** A dated note: typed by hand, or (src 'factory') read from a factory's changelog (spec/bot-changes). */
+export type Marker = { day: string; label: string; src?: 'factory'; project?: string; ref?: string }
 export type Summary = {
   generatedAt: number
   days: number

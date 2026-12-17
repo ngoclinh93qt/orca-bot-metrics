@@ -57,7 +57,7 @@ Saving ideas ranked by the tokens they would save, worked out from the numbers a
 found no work, Look around runs, long runs, long pauses, start-up context, file dumps, tool lists, compactions,
 thinking, GitHub output. Each idea shows how hard it is to fix, the bots and stations that pay for it, and the steps
 to take. Click a bot to see only its ideas. **Did it work?** compares tokens per run in the 3 days
-before and after each change you note.
+before and after each change you note, and each change in the factory's changelog.
 
 <img src="docs/images/optimize.jpg" alt="Optimize view" width="100%">
 
@@ -127,7 +127,9 @@ are cold resumes, with how long the run had waited and how much it wrote again.
 <img src="docs/images/replay.jpg" alt="Run replay" width="100%">
 
 Also: **PRs** (cost per PR and per merged PR, how often it was sent back) and **Notes** (a dated line
-for each change you make, shown on the timeline so you can see whether it paid off).
+for each change you make, shown on the timeline so you can see whether it paid off). A factory that keeps one
+file per rule change in `factory/changelog/` gets its changes listed there too, on their day, without typing them
+([spec/bot-changes](spec/bot-changes/README.md)).
 
 ## How the split works
 
@@ -160,6 +162,7 @@ The worker (`src/worker.ts`) only reads files on this machine and sends nothing 
   another home shows as `Bot (host)`, so the same bot folder on two hosts never mixes
 - `<project>/.git/factory/runs.jsonl` of every project a station run names in its prompt (optional:
   without it the Canvas and PR views say so and everything else works)
+- `<project>/factory/changelog/*.md`, the first line of each, as Notes (optional, `bot-changes/1`, last 30 days)
 - `<project>/.git/factory/board.json` for the Milestones view (optional, `bot-board/1`)
 - `<project>/.git/factory/artifacts/` for the Artifacts view (optional, `bot-artifacts/1`). The plugin writes here only
   when you delete: a delete line in `index.jsonl`, and the
@@ -180,11 +183,13 @@ a file's base name), never prompt or reply text.
 - `src/canvas.ts` builds the canvas: stages, tasks, moves and each bot's runs
 - `src/board.ts` builds the Milestones view from `board.json` and the runs' token totals
 - `src/artifacts.ts` reads the artifact store, makes thumbnails and previews, and deletes to the Trash
+- `src/changes.ts` reads a factory's changelog as Notes
 - `src/factory.ts` opens Bot Factory's Team view and leaves it the bot to show
 - `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `factory.open`, `board.get`, `artifacts.*`, `session.get`, `markers.*`); `src/protocol.ts` types them
 - `spec/bot-run-log/` is the run log standard: the spec, the JSON Schema, examples and a checker
 - `spec/bot-board/` describes `board.json`, the milestones and tasks file
 - `spec/bot-artifacts/` describes the artifact store
+- `spec/bot-changes/` describes the changelog files read as Notes
 - `panel/index.html` is the panel: one file, no network, dark and light themes following Orca
 
 ## Develop
@@ -205,7 +210,7 @@ Proposals open for discussion. Comment on the issue before starting a PR.
 - [x] [Show what a long pause costs (cache re-writes after idle)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/12)
 - [ ] [A weekly token budget with a forecast](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/13)
 - [ ] [Show limit hits and what wakes up at the reset](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/14)
-- [ ] [Read the factory's changelog as Notes for Did it work?](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/15)
+- [x] [Read the factory's changelog as Notes for Did it work?](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/15)
 - [ ] [Count local Claude Code threads, not only Orca bots (discussion)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/16)
 
 ## License

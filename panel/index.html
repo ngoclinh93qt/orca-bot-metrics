@@ -841,7 +841,8 @@
       const t = new Date(m.day + 'T12:00:00').getTime()
       if (t < s.from || t > s.from + n * s.step) return ''
       const xi = ((t - s.from) / (n * s.step)) * W
-      return `<line x1="${xi}" x2="${xi}" y1="0" y2="${base}" stroke="var(--vio)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><rect x="${xi - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="Note ${esc(m.day)}\n${esc(m.label)}"/>`
+      const fac = m.src === 'factory'
+      return `<line x1="${xi}" x2="${xi}" y1="0" y2="${base}" stroke="${fac ? 'var(--tea)' : 'var(--vio)'}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><rect x="${xi - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${fac ? 'Factory change' : 'Note'} ${esc(m.day)}\n${esc(m.label)}"/>`
     }).join('')
     const peak = s.tokens.indexOf(max)
     const totCalls = s.calls.reduce((a, b) => a + b, 0)
@@ -956,11 +957,11 @@
       for (let k = 0; k < n; k++) { const g = days.get(dayAdd(from, k)); if (g) { t += g.total; r += g.sessions } }
       return r ? t / r : null
     }
-    const rows = d.markers.slice().reverse().map((m) => {
+    const rows = d.markers.slice(-24).reverse().map((m) => {
       const before = per(dayAdd(m.day, -3), 3), after = per(m.day, 3)
       const early = dayAdd(m.day, 1) > d.to
       const ch = before && after && !early ? pct(after - before, before) : null
-      return `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><span class="num">${before == null ? '–' : fmt(before)}</span><span class="num">${after == null ? '–' : fmt(after)}</span>
+      return `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${m.src === 'factory' ? '<span class="tag">factory</span> ' : ''}${esc(m.label)}</span><span class="num">${before == null ? '–' : fmt(before)}</span><span class="num">${after == null ? '–' : fmt(after)}</span>
         <span class="num" style="font-weight:700;color:${ch == null ? 'var(--mu)' : ch < 0 ? 'var(--grn)' : 'var(--red)'}">${early ? 'too early' : ch == null ? 'not enough days' : (ch < 0 ? '▼ ' : '▲ ') + Math.abs(ch).toFixed(0) + '%'}</span></div>`
     }).join('')
     return panel('Did it work?', 'var(--vio)', d.markers.length
@@ -1195,9 +1196,12 @@
 
   // ---------- notes ----------
   function notesView(d) {
+    const hand = d.markers.filter((m) => m.src !== 'factory'), fac = d.markers.filter((m) => m.src === 'factory')
     return panel('Change log', 'var(--vio)', `<p class="mu" style="margin-top:0">Write down what you changed (a model, a prompt, a schedule). It shows on that day in the timeline so you can see whether the change paid off.</p>
       <form class="note-form" data-form="note"><input type="text" id="note" maxlength="120" placeholder="e.g. QA moved to a smaller model" value="${esc(S.note)}"/><button class="btn pri" type="submit">Add for today</button></form>`, '', true) +
-      panel('Notes', 'var(--vio)', d.markers.length ? `<div class="tbl" style="--cols:96px 1fr 34px">${d.markers.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><button class="ib" style="width:26px;height:24px" data-act="unmark" data-day="${esc(m.day)}" data-label="${esc(m.label)}">✕</button></div>`).join('')}</div>` : empty('No notes yet', ''))
+      panel('Notes', 'var(--vio)', hand.length ? `<div class="tbl" style="--cols:96px 1fr 34px">${hand.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><button class="ib" style="width:26px;height:24px" data-act="unmark" data-day="${esc(m.day)}" data-label="${esc(m.label)}">✕</button></div>`).join('')}</div>` : empty('No notes yet', '')) +
+      panel('From the factory\'s changelog', 'var(--tea)', fac.length ? `<div class="tbl" style="--cols:96px 110px 1fr;--ncols:84px 1fr"><div class="h"><span>Day</span><span class="hide-n">Project</span><span>Change</span></div>${fac.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span class="s hide-n">${esc(m.project || '')}</span><span style="font-family:var(--sans)">${esc(m.label)}</span></div>`).join('')}</div>`
+        : `<div class="bd"><p class="mu" style="margin:0">A factory that keeps one file per rule change in <code>factory/changelog/</code> (as Orca Bot Factory does) shows its changes here and in the timeline, on their day, without anyone typing them. Last 30 days.</p></div>`, 'read from factory/changelog/, last 30 days')
   }
 
   // ---------- canvas ----------
