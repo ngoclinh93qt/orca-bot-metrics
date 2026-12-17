@@ -1,0 +1,34 @@
+name: Tag release
+
+# When the version in orca-plugin.json changes on main, push tag v<version>.
+# The Orca plugin directory lists the newest vX.Y.Z tag.
+
+on:
+  push:
+    branches: [main]
+    paths: [orca-plugin.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag the manifest version
+        run: |
+          version=$(jq -r .version orca-plugin.json)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version '$version' is not X.Y.Z, nothing to tag"
+            exit 0
+          fi
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists"
+            exit 0
+          fi
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "$tag"
+          echo "Pushed $tag"
