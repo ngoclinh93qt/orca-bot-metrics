@@ -7,6 +7,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import * as readline from 'node:readline'
 import { Attributor, chars, emptyOwn, toolCat, toolKey, type Breakdown, type Cat, type Own, type Step } from './attrib'
+import { addHit, limitOf, type LimitHit } from './limits'
 
 export type Tok = { inp: number; cw: number; cr: number; out: number; calls: number }
 export type DayModel = Tok & { day: string; model: string }
@@ -31,6 +32,8 @@ export type Session = {
   /** Context size of the first call. */
   startup: number
   compactions: number
+  /** Limits the run hit (Claude only), when any. */
+  limits?: LimitHit[]
 }
 type FileEntry = { size: number; mtime: number; session: Session | null }
 type Cache = { v: number; files: Record<string, FileEntry> }
@@ -40,7 +43,7 @@ export type { Run }
 
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
-const CACHE_VERSION = 8
+const CACHE_VERSION = 9
 export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
 // The version is in the file name, so two copies of the plugin on different versions keep their own cache.
 const CACHE_FILE = path.join(STATE_DIR, `cache-v${CACHE_VERSION}.json`)
@@ -158,6 +161,7 @@ async function readClaude(file: string, bot: string): Promise<Session | null> {
   let ws = ''
   let t0 = 0
   let t1 = 0
+  const limits: LimitHit[] = []
   for await (const l of lines(file)) {
     if (!ws) {
       const w = WS_RE.exec(l)
@@ -174,6 +178,10 @@ async function readClaude(file: string, bot: string): Promise<Session | null> {
     if (ms) {
       if (!t0) t0 = ms
       t1 = ms
+    }
+    if (l.includes('limit')) {
+      const h = limitOf(l, d, ms)
+      if (h) addHit(limits, h)
     }
     if (d.sessionId) id = d.sessionId
     const c = d.message?.content
@@ -235,7 +243,7 @@ async function readClaude(file: string, bot: string): Promise<Session | null> {
   const cl = classify(first ?? '')
   return {
     id, bot, prov: 'claude', ...cl, rows: [...rows.values()], noreply: !wrote && last.slice(-200).includes('NO_REPLY'),
-    t0, t1, ws, pr: topVote(votes), sub: /[\\/]subagents[\\/]/.test(file), ...at.finish(dayOf)
+    t0, t1, ws, pr: topVote(votes), sub: /[\\/]subagents[\\/]/.test(file), ...at.finish(dayOf), ...(limits.length ? { limits } : {})
   }
 }
 

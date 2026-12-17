@@ -49,6 +49,11 @@ with `NO_REPLY` and changed nothing on the way (no edits, commits, pushes, issue
 or stage changes); a run that reports and then ends with `NO_REPLY` did work. Orca's own Look around
 runs are their own kind.
 
+**Limit hits** shows each time Claude runs stopped at a 5-hour, weekly or model limit: the tokens they spent
+first, the runs that went on after the reset and what that cost, and the new runs that started in the 15 minutes
+after it. Hits and resets are marked on the timeline (red and green), and Optimize says what the wake-up cost.
+Claude Code only for now: its transcripts record the limit and its reset time.
+
 <img src="docs/images/usage.jpg" alt="Usage view" width="100%">
 
 ## Optimize
@@ -183,6 +188,7 @@ a file's base name), never prompt or reply text.
 - `src/canvas.ts` builds the canvas: stages, tasks, moves and each bot's runs
 - `src/board.ts` builds the Milestones view from `board.json` and the runs' token totals
 - `src/artifacts.ts` reads the artifact store, makes thumbnails and previews, and deletes to the Trash
+- `src/limits.ts` finds limit hits in transcripts and groups them by limit and reset
 - `src/changes.ts` reads a factory's changelog as Notes
 - `src/factory.ts` opens Bot Factory's Team view and leaves it the bot to show
 - `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `factory.open`, `board.get`, `artifacts.*`, `session.get`, `markers.*`); `src/protocol.ts` types them
@@ -209,7 +215,7 @@ Proposals open for discussion. Comment on the issue before starting a PR.
 
 - [x] [Show what a long pause costs (cache re-writes after idle)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/12)
 - [ ] [A weekly token budget with a forecast](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/13)
-- [ ] [Show limit hits and what wakes up at the reset](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/14)
+- [x] [Show limit hits and what wakes up at the reset](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/14)
 - [x] [Read the factory's changelog as Notes for Did it work?](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/15)
 - [ ] [Count local Claude Code threads, not only Orca bots (discussion)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/16)
 

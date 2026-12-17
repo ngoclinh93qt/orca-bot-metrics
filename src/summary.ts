@@ -1,6 +1,7 @@
 // Turns scanned sessions and factory run logs into the tables the panel draws. Pure functions.
 import { CATS, type Step } from './attrib'
 import { botName, dayOf, total, type Run, type Session, type Tok } from './collect'
+import { limitGroups, WAKE_MS, type LimitGroup } from './limits'
 
 export type Totals = {
   total: number
@@ -103,6 +104,8 @@ export type Summary = {
   prs: PrCost[]
   where: Where
   series: Series
+  /** Limits the bots hit in the span, newest first (src/limits.ts). */
+  limits: LimitGroup[]
   cats: readonly string[]
   markers: Marker[]
   scan: { files: number; reused: number; ms: number; total?: number } | null // total: while scanning, files to read
@@ -491,6 +494,36 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
     cats, files: files.slice(0, 15), startupByBot, insights: ins.sort((a, b) => b.save - a.save), filter
   }
 }
+/** A saving idea when runs stopped at a limit and woke up at its reset. */
+function limitIdea(groups: LimitGroup[], total: number): Insight | null {
+  let after = 0
+  let woke = 0
+  let resumed = 0
+  let runs = 0
+  const bots = new Map<string, number>()
+  const stations = new Map<string, number>()
+  for (const g of groups) {
+    after += g.after
+    woke += g.wokeTokens
+    resumed += g.resumed
+    runs += g.runs
+    for (const [k, v] of g.bots) bots.set(k, (bots.get(k) ?? 0) + v)
+    for (const [k, v] of g.stations) stations.set(k, (stations.get(k) ?? 0) + v)
+  }
+  const save = after * 0.9
+  if (!after || save <= total * 0.003) return null
+  const top = (m: Map<string, number>) => [...m].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]): [string, number] => [k, Math.round(v)])
+  return {
+    id: 'limit', cat: '', now: Math.round(after + woke), save: Math.round(save), effort: 'medium', title: 'Do not resume runs at a limit reset',
+    detail: `${runs} runs stopped at a limit (${groups.length} hits); ${resumed} of them went on after the reset and spent ${M(after)}, mostly re-reading work that had gone stale. New runs that started in the ${WAKE_MS / 60_000} minutes after a reset spent ${M(woke)} more.`,
+    steps: [
+      'Check the account limit before a station starts a model, and skip the slot while it is out (Bot Factory: claude-limited.sh, skip-limited).',
+      'Let a run that stopped at a limit end; after the reset, start a fresh run that reads the current state instead of resuming the old one.',
+      'Stagger stations after a reset instead of starting them all in the same minutes.'
+    ],
+    bots: top(bots), stations: top(stations)
+  }
+}
 function sumOf(m: Map<string, [number, number]>): number {
   let t = 0
   for (const v of m.values()) t += v[1]
@@ -626,6 +659,12 @@ export function build(input: BuildInput): Summary {
     for (const r of runs) if (Date.parse(r.time) >= fromMs && r.ref.startsWith('pr#')) active.add(project + '#' + r.ref.slice(3))
   }
 
+  const filter = input.filter ?? {}
+  const w = where(sessions, fromDay, toDay, filter)
+  const limits = limitGroups(sessions.filter((s) => matches(s, filter) && !s.sub), fromMs, (s) => [botName(s.bot), kindLabel(s.kind)])
+  const limit = limitIdea(limits, w.total)
+  if (limit) w.insights = [...w.insights, limit].sort((a, b) => b.save - a.save)
+
   return {
     generatedAt: now,
     days,
@@ -640,8 +679,9 @@ export function build(input: BuildInput): Summary {
     top: top.sort((a, b) => b.total - a.total).slice(0, 25),
     flows,
     prs: [...prCost.values()].filter((c) => active.has(c.key)).sort((a, b) => b.total - a.total).slice(0, 30),
-    where: where(sessions, fromDay, toDay, input.filter ?? {}),
-    series: series(sessions, days, now, input.filter ?? {}),
+    where: w,
+    series: series(sessions, days, now, filter),
+    limits,
     cats: CATS,
     markers: input.markers,
     scan: input.scan,

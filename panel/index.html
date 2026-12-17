@@ -812,11 +812,19 @@
       ${kpi('var(--red)', 'No work', fmt(t.noreplyTokens), `${int(t.noreplySessions)} runs ended NO_REPLY`)}
     </div>`
     h += panel('Usage · timeline', 'var(--grn)', timeline(d), `${S.days === 1 ? 'hourly' : (d.series.step / 3600000) + 'h buckets'}`, true)
+    if (d.limits && d.limits.length) h += panel('Limit hits', 'var(--red)', limitsTable(d.limits), `red: hit · green: reset · new runs = started within 15 min of the reset`)
     h += panel('Where tokens go', 'var(--tea)', whereTable(w, 7) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="where">All categories and what to change →</button></div>`)
     h += `<div class="two">${panel('Top bots', 'var(--grn)', botsTable(d))}${panel('Top models', 'var(--pnk)', modelsTable(d))}</div><div class="gap"></div>`
     h += panel('Top runs', 'var(--red)', runsTable(d.top.slice(0, 8)), 'click to replay')
     if (w.insights.length) h += panel('Biggest savings', 'var(--yel)', savingsTable(w.insights.slice(0, 4)) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="optimize">Every idea with what to do →</button></div>`)
     return h
+  }
+  const LIMIT = { '5h': '5-hour limit', week: 'Weekly limit', model: 'Model limit', limit: 'Limit' }
+  function limitsTable(list) {
+    return `<div class="tbl" style="--cols:96px minmax(100px,1fr) minmax(110px,1fr) 96px minmax(110px,1fr) minmax(110px,1fr);--ncols:84px minmax(80px,1fr) minmax(90px,1fr) minmax(90px,1fr)"><div class="h"><span>Hit</span><span>Limit</span><span>Stopped (spent before)</span><span class="hide-n">Reset</span><span>Resumed after it</span><span class="hide-n">New runs</span></div>
+      ${list.map((g) => `<div class="r"><span class="s">${esc(dt(g.at))}</span><span style="font-family:var(--sans)">${esc(LIMIT[g.kind] || g.kind)}</span><span>${g.runs} runs · <b>${fmt(g.before)}</b></span>
+        <span class="s hide-n" ${g.resetSeen ? 'data-tip="No reset time recorded: the first resumed call"' : ''}>${g.reset ? esc(dt(g.reset)) + (g.resetSeen ? ' ~' : '') : '–'}</span>
+        <span style="${g.after ? 'color:var(--red)' : ''}">${g.resumed} runs · <b>${fmt(g.after)}</b></span><span class="hide-n">${g.woke} runs · ${fmt(g.wokeTokens)}</span></div>`).join('')}</div>`
   }
   const kpi = (c, l, v, s) => `<div class="kpi" style="--c:${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`
 
@@ -844,6 +852,12 @@
       const fac = m.src === 'factory'
       return `<line x1="${xi}" x2="${xi}" y1="0" y2="${base}" stroke="${fac ? 'var(--tea)' : 'var(--vio)'}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><rect x="${xi - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${fac ? 'Factory change' : 'Note'} ${esc(m.day)}\n${esc(m.label)}"/>`
     }).join('')
+    const xOf = (t) => (t < s.from || t > s.from + n * s.step ? null : ((t - s.from) / (n * s.step)) * W)
+    const lims = (d.limits || []).map((g) => {
+      const xa = xOf(g.at), xr = g.reset ? xOf(g.reset) : null
+      return (xa == null ? '' : `<line x1="${xa}" x2="${xa}" y1="0" y2="${base}" stroke="var(--red)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><rect x="${xa - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${esc(LIMIT[g.kind] || 'Limit')} hit ${esc(dt(g.at))}\n${g.runs} runs stopped"/>`) +
+        (xr == null ? '' : `<line x1="${xr}" x2="${xr}" y1="0" y2="${base}" stroke="var(--grn)" stroke-width="1.5" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/><rect x="${xr - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${esc(LIMIT[g.kind] || 'Limit')} reset ${esc(dt(g.reset))}\n${g.resumed} resumed (${fmt(g.after)}) · ${g.woke} new runs (${fmt(g.wokeTokens)})"/>`)
+    }).join('')
     const peak = s.tokens.indexOf(max)
     const totCalls = s.calls.reduce((a, b) => a + b, 0)
     const lab = (i) => esc(S.days === 1 ? hm(s.from + i * s.step) : dt(s.from + i * s.step).slice(0, 5))
@@ -851,7 +865,7 @@
         <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--grn)" stop-opacity=".35"/><stop offset="1" stop-color="var(--grn)" stop-opacity="0"/></linearGradient></defs>
         <line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
         <path d="${line} L${W},${base} L0,${base} Z" fill="url(#ga)"/>
-        <path d="${line}" fill="none" stroke="var(--grn)" stroke-width="2" vector-effect="non-scaling-stroke"/>${bars}${marks}${hits}</svg>
+        <path d="${line}" fill="none" stroke="var(--grn)" stroke-width="2" vector-effect="non-scaling-stroke"/>${bars}${marks}${lims}${hits}</svg>
         <div class="axis"><span>${lab(0)}</span><span>${lab(Math.floor(n / 3))}</span><span>${lab(Math.floor((2 * n) / 3))}</span><span>${lab(n - 1)}</span></div></div>
       <div class="stats">
         <div><div class="l">Peak</div><div class="v">${fmt(max)}</div><div class="mu mono" style="font-size:10.5px">${esc(dt(s.from + peak * s.step))}</div></div>
@@ -942,7 +956,7 @@
     const [lab, col] = EFF[i.effort || 'medium']
     const bots = (i.bots || []).slice(0, 4).map(([b, v]) => `<span class="who" data-act="filter" data-k="bot" data-v="${esc(b)}" data-tip="${esc(b)} pays ${fmt(v)} of this\nclick to see only ${esc(b)}"><i style="background:${botColor(b)}">${esc(initials(b))}</i>${esc(b)} <b>${fmt(v)}</b></span>`).join('')
     const sts = (i.stations || []).slice(0, 3).map(([k, v]) => `<span class="who st" data-act="filter" data-k="kind" data-v="${esc(k)}" data-tip="station ${esc(k)}: ${fmt(v)}">${esc(k)} <b>${fmt(v)}</b></span>`).join('')
-    const see = i.id === 'noreply' || i.id === 'long' || i.id === 'cold' ? `data-act="view" data-v="runs"` : i.cat ? `data-act="gocat" data-c="${esc(i.cat)}"` : ''
+    const see = i.id === 'noreply' || i.id === 'long' || i.id === 'cold' ? `data-act="view" data-v="runs"` : i.id === 'limit' ? `data-act="view" data-v="usage"` : i.cat ? `data-act="gocat" data-c="${esc(i.cat)}"` : ''
     return `<article class="idea" style="--c:${col}">
       <div class="top"><span class="rank">${String(n + 1).padStart(2, '0')}</span><h3>${esc(i.title)}<div style="margin-top:6px"><span class="eff" style="color:${col}">${lab}</span></div></h3>
         <div class="save"><b>−${fmt(i.save)}</b><span>of ${fmt(i.now)} now · ${p1(pct(i.save, tot))}</span></div></div>
