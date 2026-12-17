@@ -34,7 +34,7 @@ test('counts each reply once, splits Codex cached input, and joins a run to its 
     assert.equal(s.totals.sessions, 2)
     assert.equal(s.totals.noreplySessions, 1)
     assert.equal(s.totals.noreplyTokens, 6570)
-    assert.deepEqual(s.byBot.map((g) => [g.key, g.total]), [['Gilfoyle', 12400], ['Big Head', 6570]])
+    assert.deepEqual(s.byBot.map((g) => [s.botLabels[g.key], g.total]), [['Gilfoyle', 12400], ['Big Head', 6570]])
     assert.deepEqual(s.byKind.map((g) => g.key), ['Review', 'QA'])
     const f = s.flows[0]
     assert.deepEqual([f.opened, f.merged, f.prsReviewed, f.prsSentBack, f.reviewPass], [1, 1, 1, 1, 1])
@@ -258,7 +258,7 @@ test('counts the bots of another home (a WSL distro) under their own host, never
       ['claude', 'gilfoyle'], ['claude', 'gilfoyle@Ubuntu'], ['claude', 'gilfoyle@Ubuntu'], ['codex', 'big-head'], ['codex', 'big-head@Ubuntu']
     ])
     const s = build({ sessions, runs: {}, days: 7, now, markers: [], scan: null, scanning: false })
-    assert.deepEqual(s.byBot.map((g) => [g.key, g.total]).sort(), [['Big Head (Ubuntu)', 6570], ['Big Head', 6570], ['Gilfoyle (Ubuntu)', 24800], ['Gilfoyle', 12400]])
+    assert.deepEqual(s.byBot.map((g) => [s.botLabels[g.key], g.total]).sort(), [['Big Head (Ubuntu)', 6570], ['Big Head', 6570], ['Gilfoyle (Ubuntu)', 24800], ['Gilfoyle', 12400]])
   } finally {
     fs.rmSync(home, { recursive: true, force: true })
     fs.rmSync(wsl, { recursive: true, force: true })
@@ -349,4 +349,43 @@ test('a scan reports the sessions read so far while it runs', async () => {
 test('a new cache file replaces the older versions, never a newer one', () => {
   assert.deepEqual(olderCaches(['cache.json', 'cache-v6.json', 'cache-v7.json', 'cache-v8.json', 'cache-v6.json.tmp', 'thumbs', 'other.json'], 7),
     ['cache.json', 'cache-v6.json', 'cache-v6.json.tmp'])
+})
+
+test('duplicate names and renames preserve historical filters by folder and host', async () => {
+  const now = Date.now()
+  const { home } = makeHome(now, undefined, 'team@east', 'team')
+  const remote = makeHome(now, undefined, 'team@east', 'missing-bot')
+  const setName = (root: string, slug: string, name: string) => {
+    const dir = path.join(root, '.orca', 'bots', slug)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'bot.json'), JSON.stringify({ name }))
+  }
+  try {
+    setName(home, 'team@east', 'Reviewer')
+    setName(home, 'team', 'Reviewer')
+    setName(remote.home, 'team@east', 'Remote reviewer')
+    const read = async () => (await scan(30, home, undefined, [{ home: remote.home, host: 'Ubuntu' }])).sessions
+    const input = { sessions: await read(), runs: {}, days: 7, now, markers: [], scan: null, scanning: false }
+    const s = build(input)
+    assert.deepEqual(s.botLabels, {
+      'team@east': 'Reviewer', team: 'Reviewer',
+      'team@east@Ubuntu': 'Remote reviewer (Ubuntu)', 'missing-bot@Ubuntu': 'Missing-bot (Ubuntu)'
+    })
+    assert.equal(s.byBot.length, 4)
+    for (const g of s.byBot) {
+      const filtered = build({ ...input, filter: { bot: g.key } })
+      assert.equal(filtered.where.sessions, 1)
+      assert.equal(filtered.where.total, g.total)
+    }
+
+    setName(home, 'team', 'Planner')
+    const later = { ...input, sessions: await read(), now: now + 7 * 86_400_000 }
+    assert.equal(build(later).prev.total, s.totals.total)
+    const history = build({ ...later, days: 14, filter: { bot: 'team' } })
+    assert.equal(history.botLabels.team, 'Planner')
+    assert.equal(history.where.total, 6570)
+    assert.equal(history.byBot.find((g) => g.key === 'team@east')?.total, 12400)
+  } finally {
+    for (const dir of [home, remote.home]) fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

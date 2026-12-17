@@ -26,7 +26,7 @@ export function runPlace(kind: string): string {
 export type TaskEvent = [number, string, string, string] // time, place, result, station
 export type Task = { ref: string; events: TaskEvent[]; tokens: number; runs: number }
 export type BotRun = { id: string; t0: number; t1: number; place: string; kind: string; pr: number; tokens: number; noreply: boolean; model: string }
-export type BotTrack = { bot: string; runs: BotRun[] }
+export type BotTrack = { key: string; factoryName: string; bot: string; runs: BotRun[] }
 export type Edge = { from: string; to: string; n: number }
 export type CanvasData = {
   now: number
@@ -92,9 +92,8 @@ export function buildCanvas(sessions: Session[], runs: Record<string, Run[]>, pr
     if (s.project && s.project !== proj) continue
     const tokens = s.rows.reduce((a, r) => a + total(r), 0)
     const model = s.rows.slice().sort((a, b) => total(b) - total(a))[0]?.model ?? ''
-    const name = botName(s.bot)
-    let tr = tracks.get(name)
-    if (!tr) tracks.set(name, (tr = { bot: name, runs: [] }))
+    let tr = tracks.get(s.bot)
+    if (!tr) tracks.set(s.bot, (tr = { key: s.bot, factoryName: botName(s.bot), bot: s.botLabel ?? botName(s.bot), runs: [] }))
     tr.runs.push({ id: s.id, t0: s.t0, t1: s.t1, place: runPlace(s.kind), kind: s.kind, pr: s.pr, tokens, noreply: s.noreply, model })
     if (now - s.t1 < LIVE_MS) live.push(s.id)
     const task = s.pr ? taskByPr.get(s.pr) : undefined

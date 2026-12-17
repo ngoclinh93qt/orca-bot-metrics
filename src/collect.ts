@@ -14,6 +14,7 @@ export type DayModel = Tok & { day: string; model: string }
 export type Session = {
   id: string
   bot: string
+  botLabel?: string
   prov: 'claude' | 'codex'
   kind: string // station:<name> | chat
   project: string // factory project name, or ''
@@ -55,6 +56,21 @@ export function botName(folder: string): string {
   if (at > 0) return `${botName(folder.slice(0, at))} (${folder.slice(at + 1)})`
   return BOT_NAMES[folder] ?? folder.charAt(0).toUpperCase() + folder.slice(1)
 }
+
+function configuredName(home: string, key: string, host: string): string {
+  const suffix = host && key.endsWith('@' + host) ? '@' + host : ''
+  const slug = suffix ? key.slice(0, -suffix.length) : key
+  if (slug !== '.' && slug !== '..' && !/[\\/:]/.test(slug)) {
+    try {
+      const name = JSON.parse(fs.readFileSync(path.join(home, '.orca', 'bots', slug, 'bot.json'), 'utf8'))?.name
+      if (typeof name === 'string' && name.trim()) return name.trim() + (suffix ? ` (${host})` : '')
+    } catch {
+      // Historical transcripts can outlive the bot.
+    }
+  }
+  return botName(key)
+}
+
 export function total(t: Tok): number {
   return t.inp + t.cw + t.cr + t.out
 }
@@ -495,7 +511,7 @@ export async function extraRoots(): Promise<Root[]> {
 // A bot's Claude Code folder: <home path>--orca-bots-<bot>, or the scratchpad of one of its sessions.
 const CLAUDE_BOT_RE = /--orca-bots-(.+?)(?:-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-scratchpad)?$/
 
-type Source = { file: string; bot: string | null; host: string }
+type Source = { file: string; bot: string | null; home: string; host: string }
 
 /** The transcript files of one home changed since `since`. */
 function sources(home: string, host: string, since: number): Source[] {
@@ -512,11 +528,11 @@ function sources(home: string, host: string, since: number): Source[] {
     if (!m) continue
     const list: string[] = []
     walk(path.join(claudeRoot, d), list, since)
-    for (const f of list) files.push({ file: f, bot: m[1], host })
+    for (const f of list) files.push({ file: f, bot: m[1], home, host })
   }
   const codex: string[] = []
   walk(path.join(home, '.codex', 'sessions'), codex, since)
-  for (const f of codex) files.push({ file: f, bot: null, host })
+  for (const f of codex) files.push({ file: f, bot: null, home, host })
   return files
 }
 
@@ -550,7 +566,8 @@ export async function scan(
   let reused = 0
   let dirty = 0
   let told = Date.now()
-  for (const { file, bot, host } of files) {
+  const labels = new Map<string, string>()
+  for (const { file, bot, home: root, host } of files) {
     if (shouldStop?.()) break
     if (onProgress && Date.now() - told >= 1000) {
       told = Date.now()
@@ -581,7 +598,12 @@ export async function scan(
       dirty++
     }
     next.files[file] = entry
-    if (entry.session) sessions.push(entry.session)
+    // Resolve names once per scan, including cache hits. Never persist labels in the transcript cache.
+    if (entry.session) {
+      const key = entry.session.bot
+      if (!labels.has(key)) labels.set(key, configuredName(root, key, host))
+      sessions.push({ ...entry.session, botLabel: labels.get(key) })
+    }
     if (dirty >= 100 && home === HOME) {
       saveCache({ v: CACHE_VERSION, files: { ...cache.files, ...next.files } })
       dirty = 0

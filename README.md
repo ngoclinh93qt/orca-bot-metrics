@@ -166,6 +166,9 @@ The worker (`src/worker.ts`) only reads files on this machine and sends nothing 
 
 - Claude Code transcripts in `~/.claude/projects/*--orca-bots-*` (each model reply counted once by message id)
 - Codex sessions in `~/.codex/sessions` whose working folder is `~/.orca/bots/<bot>`
+- the optional `name` in `~/.orca/bots/<bot>/bot.json` for display, falling back to the folder name.
+  Refresh picks up renames for past runs too. Totals and filters use the folder and host, so bots with
+  the same name stay separate
 - the same files in other homes: each running WSL distro's homes, read from Windows through `\\wsl.localhost`
   (found with `wsl.exe --list --running`, so a stopped distro is never started; `BOT_METRICS_WSL=0` turns this off),
   and the folders listed in `BOT_METRICS_EXTRA_HOMES` (`path` or `host=path`, separated like `PATH`). A bot from
