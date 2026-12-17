@@ -460,6 +460,7 @@
   const p2 = (n) => String(n).padStart(2, '0')
   const hm = (ms) => { const d = new Date(ms); return p2(d.getHours()) + ':' + p2(d.getMinutes()) }
   const dt = (ms) => { const d = new Date(ms); return p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + hm(ms) }
+  const botLabel = (key) => S.data?.botLabels?.[key] ?? key
   function botColor(name) {
     let h = 0
     for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
@@ -772,7 +773,7 @@
   // ---------- shell ----------
   function shell() {
     const chips = Object.entries(S.filter).filter(([, v]) => v).map(([k, v]) =>
-      `<span class="chip">${k === 'kind' ? 'Station' : k === 'bot' ? 'Bot' : 'Project'} <b>${esc(v)}</b><button data-act="unfilter" data-k="${k}" title="Clear">✕</button></span>`).join('')
+      `<span class="chip">${k === 'kind' ? 'Station' : k === 'bot' ? 'Bot' : 'Project'} <b>${esc(k === 'bot' ? botLabel(v) : v)}</b><button data-act="unfilter" data-k="${k}" title="Clear">✕</button></span>`).join('')
     const busy = S.view === 'canvas' ? C.loading : S.view === 'board' ? B.loading : S.view === 'files' ? A.loading : S.loading || !!(S.data && S.data.scanning)
     const period = S.view === 'board' || S.view === 'files' ? '' : S.view === 'canvas'
       ? `<div class="seg">${[[6, '6H'], [24, '24H'], [72, '3D'], [168, '7D']].map(([h, l]) => `<button data-act="hours" data-h="${h}" class="${C.hours === h ? 'on' : ''}">${l}</button>`).join('')}</div>`
@@ -992,8 +993,8 @@
     const m = Math.max(...d.byBot.map((g) => g.total), 1)
     const su = new Map(d.where.startupByBot.map((b) => [b.key, b.avg]))
     return `<div class="tbl" style="--cols:minmax(80px,1fr) 70px 64px 44px 64px"><div class="h"><span>Bot</span><span class="num">Tokens</span><span class="num">Avg/run</span><span class="num">Runs</span><span class="num">Start-up</span></div>
-      ${d.byBot.slice(0, 9).map((g) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%" data-tip="${esc(g.key)}: ${g.noreply} of ${g.sessions} runs found no work (${fmt(g.noreplyTokens)})\nclick to see only this bot">
-        <span style="display:flex;align-items:center;font-family:var(--sans);font-weight:600"><i class="sw" style="background:${botColor(g.key)};border-radius:50%"></i>${esc(g.key)}</span><span class="num y">${fmt(g.total)}</span><span class="num y">${fmt(g.avg)}</span><span class="num">${g.sessions}</span><span class="num s">${su.has(g.key) ? fmt(su.get(g.key)) : '–'}</span></div>`).join('')}</div>`
+      ${d.byBot.slice(0, 9).map((g) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%" data-tip="${esc(botLabel(g.key))}: ${g.noreply} of ${g.sessions} runs found no work (${fmt(g.noreplyTokens)})\nclick to see only this bot">
+        <span style="display:flex;align-items:center;font-family:var(--sans);font-weight:600"><i class="sw" style="background:${botColor(g.key)};border-radius:50%"></i>${esc(botLabel(g.key))}</span><span class="num y">${fmt(g.total)}</span><span class="num y">${fmt(g.avg)}</span><span class="num">${g.sessions}</span><span class="num s">${su.has(g.key) ? fmt(su.get(g.key)) : '–'}</span></div>`).join('')}</div>`
   }
   function modelsTable(d) {
     const m = Math.max(...d.byModel.map((g) => g.total), 1)
@@ -1041,7 +1042,7 @@
   }
   function ideaCard(i, n, tot) {
     const [lab, col] = EFF[i.effort || 'medium']
-    const bots = (i.bots || []).slice(0, 4).map(([b, v]) => `<span class="who" data-act="filter" data-k="bot" data-v="${esc(b)}" data-tip="${esc(b)} pays ${fmt(v)} of this\nclick to see only ${esc(b)}"><i style="background:${botColor(b)}">${esc(initials(b))}</i>${esc(b)} <b>${fmt(v)}</b></span>`).join('')
+    const bots = (i.bots || []).slice(0, 4).map(([b, v]) => `<span class="who" data-act="filter" data-k="bot" data-v="${esc(b)}" data-tip="${esc(botLabel(b))} pays ${fmt(v)} of this\nclick to see only ${esc(botLabel(b))}"><i style="background:${botColor(b)}">${esc(initials(botLabel(b)))}</i>${esc(botLabel(b))} <b>${fmt(v)}</b></span>`).join('')
     const sts = (i.stations || []).slice(0, 3).map(([k, v]) => `<span class="who st" data-act="filter" data-k="kind" data-v="${esc(k)}" data-tip="station ${esc(k)}: ${fmt(v)}">${esc(k)} <b>${fmt(v)}</b></span>`).join('')
     const see = i.id === 'noreply' || i.id === 'long' || i.id === 'cold' ? `data-act="view" data-v="runs"` : i.id === 'limit' ? `data-act="view" data-v="usage"` : i.cat ? `data-act="gocat" data-c="${esc(i.cat)}"` : ''
     return `<article class="idea" style="--c:${col}">
@@ -1088,7 +1089,7 @@
     if (w.startupByBot.length) {
       const m = Math.max(...w.startupByBot.map((b) => b.avg), 1)
       two.push(panel('Start-up context by bot', 'var(--blu)', `<div class="tbl" style="--cols:1fr 54px 70px"><div class="h"><span>Bot</span><span class="num">Runs</span><span class="num">Avg</span></div>
-        ${w.startupByBot.slice(0, 10).map((b) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(b.key)}" style="--w:${pct(b.avg, m)}%"><span>${esc(b.key)}</span><span class="num">${b.sessions}</span><span class="num y">${fmt(b.avg)}</span></div>`).join('')}</div>`))
+        ${w.startupByBot.slice(0, 10).map((b) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(b.key)}" style="--w:${pct(b.avg, m)}%"><span>${esc(botLabel(b.key))}</span><span class="num">${b.sessions}</span><span class="num y">${fmt(b.avg)}</span></div>`).join('')}</div>`))
     }
     if (w.files.length) {
       const m = Math.max(...w.files.map((f) => f.total), 1)
@@ -1147,7 +1148,7 @@
     const st = steps[S.at] || steps[n - 1]
     const keys = s.keys.slice(0, 14), km = Math.max(...keys.map((k) => k.total), 1)
     return `<button class="back" data-act="unsession">← All runs</button>
-      <div class="kpis">${kpi(botColor(s.bot), 'Run', esc(s.bot), `${esc(s.kind)}${s.pr ? ' · PR #' + s.pr : ''} · ${esc(s.model)}`)}${kpi('var(--org)', 'Run cost', fmt(s.total), `${int(s.calls)} calls · ${fmt(s.total / Math.max(1, s.calls))}/call`)}${kpi('var(--grn)', 'Paid so far', fmt(paid), `call ${S.at + 1} of ${n}`)}${kpi('var(--blu)', 'Context now', fmt(st.ctx), `start-up ${fmt(s.startup)} · max ${fmt(maxCtx)}`)}</div>
+      <div class="kpis">${kpi(botColor(s.botKey), 'Run', esc(s.bot), `${esc(s.kind)}${s.pr ? ' · PR #' + s.pr : ''} · ${esc(s.model)}`)}${kpi('var(--org)', 'Run cost', fmt(s.total), `${int(s.calls)} calls · ${fmt(s.total / Math.max(1, s.calls))}/call`)}${kpi('var(--grn)', 'Paid so far', fmt(paid), `call ${S.at + 1} of ${n}`)}${kpi('var(--blu)', 'Context now', fmt(st.ctx), `start-up ${fmt(s.startup)} · max ${fmt(maxCtx)}`)}</div>
       ${panel('Replay · context per call', 'var(--org)', `<div class="rp"><svg id="rp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${cur}</svg>
         <div class="ctl"><button class="play" data-act="play">${S.playing ? '❚❚' : '▶'}</button><span class="mu">Each bar is one model call; its height is the context it re-read${s.compactions ? '; dashed lines are compactions' : ''}${colds ? '; blue lines are cold resumes, calls after a long pause that wrote their context to the cache again' : ''}. Hover to inspect.</span></div>
         <div class="callinfo">${callInfo(st, S.at)}</div>${s.stepsCut ? `<div class="mu" style="font-size:11.5px">First ${n} of ${int(s.calls)} calls.</div>` : ''}</div>`, `${dt(s.start)} · ${s.compactions} compactions${colds ? ' · ' + colds + ' cold resume' + (colds > 1 ? 's' : '') : ''}`, true)}
@@ -1340,7 +1341,7 @@
     const x = (t) => Math.max(0, Math.min(100, pct(t - c.from, span)))
     const ticks = []
     for (const t of c.tasks) for (const e of t.events) if (e[0] >= c.from) ticks.push(`<i style="left:${x(e[0])}%;background:${STAGE[e[1]]}" data-tip="${esc(t.ref)} → ${e[1]}\n${esc(e[3])} ${esc(e[2])} · ${esc(dt(e[0]))}"></i>`)
-    const rows = c.bots.map((b) => `<div class="lane"><span class="nm" data-act="factory" data-bot="${esc(b.bot)}" data-tip="Show ${esc(b.bot)} in Bot Factory"><i style="background:${botColor(b.bot)}"></i>${esc(b.bot)}</span><div class="tr">${b.runs.filter((r) => r.t1 >= c.from).map((r) =>
+    const rows = c.bots.map((b) => `<div class="lane"><span class="nm" data-act="factory" data-bot="${esc(b.factoryName)}" data-label="${esc(b.bot)}" data-tip="Show ${esc(b.bot)} in Bot Factory"><i style="background:${botColor(b.key)}"></i>${esc(b.bot)}</span><div class="tr">${b.runs.filter((r) => r.t1 >= c.from).map((r) =>
       `<b class="${r.noreply ? 'nr' : ''}" style="left:${x(r.t0)}%;width:${Math.max(0.25, x(r.t1) - x(r.t0))}%;background:${STAGE[r.place] || '#8b93a7'}" data-act="session" data-id="${esc(r.id)}"
         data-tip="${esc(b.bot)} · ${esc(r.kind.replace('station:', ''))}${r.pr ? ' · #' + r.pr : ''}\n${esc(hm(r.t0))}–${esc(hm(r.t1))} · ${fmt(r.tokens)} tokens${r.noreply ? '\nfound no work' : ''}\nclick to replay"></b>`).join('')}</div></div>`).join('')
     const parts = 4
@@ -1369,7 +1370,7 @@
     const bots = c.bots.map((b) => {
       let run = null, prev = null
       for (const r of b.runs) { if (r.t0 <= T && r.t1 + 60000 >= T) run = r; if (r.t1 < T) prev = r }
-      return { bot: b.bot, run, prev }
+      return { key: b.key, bot: b.bot, run, prev }
     })
     return { tasks, bots }
   }
@@ -1440,7 +1441,7 @@
     for (const p of PIPE) (byPlace[p] || []).slice(0, MAXCHIP).forEach((t, i) => { chipPos[t.ref] = [colX(p), CHIP0 + i * CHIPH] })
     let bench = 0
     for (const b of st.bots) {
-      const col = botColor(b.bot)
+      const col = botColor(b.key)
       if (b.run) {
         const p = b.run.place
         const k = (docks[p] = (docks[p] || 0) + 1) - 1
@@ -1524,7 +1525,7 @@
   }
   // Bot Factory's Team view, on one bot when `bot` is given. Orca shows it beside this panel.
   function cvToast(t) { C.toast = t; render(); setTimeout(() => { if (C.toast === t) { C.toast = ''; if (S.view === 'canvas') render() } }, 4000) }
-  async function openFactory(bot) {
+  async function openFactory(bot, label) {
     if (C.opening) return
     C.opening = true
     render()
@@ -1533,7 +1534,7 @@
       C.opening = false
       if (!r.opened) cvToast(r.detail)
       else if (r.detail) cvToast(r.detail)
-      else if (bot && !r.focused) cvToast('Bot Factory is open, but this project has no factory folder to show ' + bot + ' in.')
+      else if (bot && !r.focused) cvToast('Bot Factory is open, but this project has no factory folder to show ' + label + ' in.')
       else render()
     } catch (e) {
       C.opening = false
@@ -1597,7 +1598,7 @@
     if (a === 'unsession') { stopReplay(); S.sess = null; S.anim = true; render(); return }
     if (a === 'play') { playReplay(); return }
     if (a === 'cplay') { cplay(); return }
-    if (a === 'factory') { openFactory(el.dataset.bot || ''); return }
+    if (a === 'factory') { openFactory(el.dataset.bot || '', el.dataset.label); return }
     if (a === 'live') { const on = !C.live; setLive(on); if (on) loadCanvas(true, true); render(); return }
     if (a === 'fit') { C.fitted = false; applyView(); return }
     if (a === 'zin' || a === 'zout') { const r = document.getElementById('cv').getBoundingClientRect(); zoomAt(a === 'zin' ? 1.25 : 0.8, r.width / 2, r.height / 2); return }

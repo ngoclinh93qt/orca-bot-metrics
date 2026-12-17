@@ -111,7 +111,7 @@ test('scan marks cold resumes in both transcripts; Where tokens go and Optimize 
     assert.equal(idea.now, w.cold.tokens)
     // A fresh run would still load its start-up context, so that part is not saved.
     assert.equal(idea.save, rev.steps[2].cold! - rev.startup + (21_000 - qa.startup))
-    assert.deepEqual(idea.bots!.map((b) => b[0]).sort(), ['Big Head', 'Gilfoyle'])
+    assert.deepEqual(idea.bots!.map((b) => b[0]).sort(), ['big-head', 'gilfoyle'])
     assert.deepEqual(idea.stations!.map((b) => b[0]).sort(), ['QA', 'Review'])
     assert.ok(idea.steps!.length >= 2 && idea.effort === 'medium')
     // Only the bot's own runs when filtered.

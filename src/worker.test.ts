@@ -22,6 +22,19 @@ test('answers the panel with a summary and keeps dated notes in storage', async 
     const one = await worker.request('session.get', { id: 's-claude' })
     assert.equal(one?.steps.length, 2)
     assert.equal(one?.bot, 'Gilfoyle')
+    const dir = `${home}/.orca/bots/gilfoyle`
+    fs.mkdirSync(dir, { recursive: true })
+    for (const [json, label] of [['{"name":"New name"}', 'New name'], ['{"name":" "}', 'Gilfoyle'], ['{', 'Gilfoyle']]) {
+      fs.writeFileSync(`${dir}/bot.json`, json)
+      const refreshed = await worker.request('metrics.get', { days: 7, refresh: true })
+      assert.equal(refreshed.scan.reused, 2)
+      assert.equal(refreshed.botLabels.gilfoyle, label)
+      assert.equal(refreshed.totals.total, s.totals.total)
+      assert.equal((await worker.request('session.get', { id: 's-claude' })).bot, label)
+      const track = (await worker.request('canvas.get', { hours: 24 })).bots[0]
+      assert.equal(track.bot, label)
+      assert.equal(track.factoryName, 'Gilfoyle')
+    }
     assert.equal(await worker.request('session.get', { id: 'nope' }), null)
     const cv = await worker.request('canvas.get', { hours: 24 })
     assert.equal(cv.tasks.length, 1)

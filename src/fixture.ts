@@ -4,7 +4,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 
-export function makeHome(now: number, ws = 'bot-reviewer-20261130T101045'): { home: string; project: string } {
+export function makeHome(now: number, ws = 'bot-reviewer-20261130T101045', claudeBot = 'gilfoyle', codexBot = 'big-head'): { home: string; project: string } {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-metrics-'))
   const project = path.join(home, 'demo')
   const iso = (ms: number) => new Date(ms).toISOString()
@@ -22,13 +22,13 @@ export function makeHome(now: number, ws = 'bot-reviewer-20261130T101045'): { ho
     { type: 'assistant', isSidechain: true, timestamp: iso(t + 1600), sessionId: 's-claude', message: { id: 'side', model: 'claude-fable-5-2', usage: { input_tokens: 9, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 9 }, content: [] } },
     { type: 'assistant', timestamp: iso(t + 2000), sessionId: 's-claude', message: { id: 'm2', model: 'claude-fable-5-2', usage: { input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 6200, output_tokens: 100 }, content: [{ type: 'tool_use', name: 'Bash', input: { command: 'gh pr view 7; factory/bin/verdict.sh 7 review pass r.md' } }, { type: 'text', text: 'Reviewed PR #7.' }] } }
   ]
-  const cdir = path.join(home, '.claude', 'projects', '-Users-x--orca-bots-gilfoyle')
+  const cdir = path.join(home, '.claude', 'projects', '-Users-x--orca-bots-' + claudeBot)
   fs.mkdirSync(cdir, { recursive: true })
   fs.writeFileSync(path.join(cdir, 's-claude.jsonl'), claude.map((x) => JSON.stringify(x)).join('\n') + '\n')
 
   const qaPrompt = `Project: demo (${project}, GitHub o/demo). Station: qa. Follow ${project}/factory/RUN.md.`
   const codex = [
-    { timestamp: iso(t), type: 'session_meta', payload: { id: 's-codex', cwd: path.join(home, '.orca', 'bots', 'big-head') } },
+    { timestamp: iso(t), type: 'session_meta', payload: { id: 's-codex', cwd: path.join(home, '.orca', 'bots', codexBot) } },
     { timestamp: iso(t), type: 'turn_context', payload: { model: 'gpt-6.2-sol' } },
     { timestamp: iso(t), type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: qaPrompt }] } },
     { timestamp: iso(t + 400), type: 'response_item', payload: { type: 'custom_tool_call', call_id: 'c1', name: 'exec', input: "text((await tools.exec_command({cmd:'cd /x && gh pr view 7 --json body'})).output)" } },

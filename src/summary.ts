@@ -69,6 +69,7 @@ export type Series = { step: number; from: number; tokens: number[]; calls: numb
 export type Filter = { bot?: string; kind?: string; project?: string }
 export type SessionDetail = {
   id: string
+  botKey: string
   bot: string
   kind: string
   project: string
@@ -96,6 +97,7 @@ export type Summary = {
   to: string
   totals: Totals
   prev: Totals
+  botLabels: Record<string, string>
   byBot: Group[]
   byKind: Group[]
   byModel: Group[]
@@ -285,7 +287,7 @@ function wholeCats(s: Session): Cats {
 }
 
 export function matches(s: Session, f: Filter): boolean {
-  if (f.bot && botName(s.bot) !== f.bot) return false
+  if (f.bot && s.bot !== f.bot) return false
   if (f.kind && kindLabel(s.kind) !== f.kind) return false
   if (f.project && s.project !== f.project) return false
   return true
@@ -297,7 +299,7 @@ const DUMPS = /^(sed|cat|head|tail|nl|less|bat|awk)$/
 const dur = (ms: number) => (ms >= 5_400_000 ? (ms / 3_600_000).toFixed(1) + ' h' : Math.round(ms / 60_000) + ' min')
 const M = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n)))
 
-function where(sessions: Session[], fromDay: string, toDay: string, filter: Filter): Where {
+function where(sessions: Session[], fromDay: string, toDay: string, filter: Filter, labels: Record<string, string>): Where {
   const keys = new Map<string, [number, number]>()
   const bots = new Map<string, { sum: number; n: number }>()
   let calls = 0
@@ -326,7 +328,7 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
       if (e) ((e[0] += v[0]), (e[1] += v[1]))
       else keys.set(k, [v[0], v[1]])
     }
-    const bot = botName(s.bot)
+    const bot = s.bot
     const st = kindLabel(s.kind)
     const credit = (id: string, v: number) => {
       if (v <= 0) return
@@ -357,10 +359,10 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
     calls += s.rows.reduce((a, r) => a + (r.day >= fromDay && r.day <= toDay ? r.calls : 0), 0)
     compactions += s.compactions
     startupSum += s.startup
-    const b = bots.get(botName(s.bot)) ?? { sum: 0, n: 0 }
+    const b = bots.get(s.bot) ?? { sum: 0, n: 0 }
     b.sum += s.startup
     b.n++
-    bots.set(botName(s.bot), b)
+    bots.set(s.bot, b)
     if (s.noreply && s.kind === 'lookaround') ((lookTokens += got), lookRuns++)
     else if (s.noreply) noreplyTokens += got
     // Long runs: what calls past the 60th paid above the run's start-up context.
@@ -426,7 +428,7 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
   const add = (i: Insight, whoId = i.id) => {
     if (i.save > total * 0.003) ins.push({ ...i, now: Math.round(i.now), save: Math.round(i.save), bots: top(whoId, 'b'), stations: top(whoId, 's') })
   }
-  const names = (id: string, p: 'b' | 's', k = 2) => top(id, p).slice(0, k).map((x) => x[0]).join(' and ')
+  const names = (id: string, p: 'b' | 's', k = 2) => top(id, p).slice(0, k).map(([key]) => p === 'b' ? labels[key] : key).join(' and ')
   const startup = get('Startup context')
   if (startup) {
     add({
@@ -448,9 +450,9 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
     const paid = (who.get('startup')?.get('b|' + b.key) ?? 0)
     add({
       id: 'startup-' + b.key, cat: 'Startup context', now: paid, save: paid * (1 - med / b.avg), effort: 'quick',
-      title: `Bring ${b.key}'s start-up down to the others'`,
-      detail: `${b.key} starts each run at ${M(b.avg)} tokens; the middle bot starts at ${M(med)}. Every call of its ${b.sessions} runs pays the difference.`,
-      steps: [`Compare ${b.key}'s tool list, MCP servers and soul with a lean bot's and remove what it does not use.`, 'Move long reference text out of the soul into a file it reads only when needed.']
+      title: `Bring ${labels[b.key]}'s start-up down to the others'`,
+      detail: `${labels[b.key]} starts each run at ${M(b.avg)} tokens; the middle bot starts at ${M(med)}. Every call of its ${b.sessions} runs pays the difference.`,
+      steps: [`Compare ${labels[b.key]}'s tool list, MCP servers and soul with a lean bot's and remove what it does not use.`, 'Move long reference text out of the soul into a file it reads only when needed.']
     }, 'startup')
     const last = ins[ins.length - 1]
     if (last?.id === 'startup-' + b.key) ((last.bots = [[b.key, Math.round(paid)]]), (last.stations = []))
@@ -544,7 +546,7 @@ export function sessionDetail(s: Session): SessionDetail {
   for (const [m, v] of per) if (v > best) ((model = m), (best = v))
   const calls = s.rows.reduce((a, r) => a + r.calls, 0)
   return {
-    id: s.id, bot: botName(s.bot), kind: kindLabel(s.kind), project: s.project, model, prov: s.prov,
+    id: s.id, botKey: s.bot, bot: s.botLabel ?? botName(s.bot), kind: kindLabel(s.kind), project: s.project, model, prov: s.prov,
     total: s.rows.reduce((a, r) => a + total(r), 0), calls, start: s.t0, end: s.t1, noreply: s.noreply, pr: s.pr,
     startup: s.startup, compactions: s.compactions, cats,
     keys: [...keys].map(([k, [f, t]]) => ({ cat: k.slice(0, k.indexOf('|')), key: k.slice(k.indexOf('|') + 1), fresh: f, total: t })).sort((a, b) => b.total - a.total).slice(0, 30),
@@ -611,7 +613,7 @@ export function build(input: BuildInput): Summary {
     if (sl) {
       const all = total(sl.tok)
       const cats = catsOf(s, fromDay, toDay)
-      group(byBot, botName(s.bot), sl.tok, s.noreply, true, cats)
+      group(byBot, s.bot, sl.tok, s.noreply, true, cats)
       group(byKind, kindLabel(s.kind), sl.tok, s.noreply, true, cats)
       const seenDay = new Set<string>()
       for (const r of s.rows) {
@@ -622,7 +624,7 @@ export function build(input: BuildInput): Summary {
       }
       const m = byModel.get(sl.model)
       if (m) m.sessions += 1
-      top.push({ id: s.id, bot: botName(s.bot), kind: kindLabel(s.kind), project: s.project, model: sl.model, total: all, calls: sl.tok.calls, start: s.t0, noreply: s.noreply, pr: s.pr, startup: s.startup, cats })
+      top.push({ id: s.id, bot: s.botLabel ?? botName(s.bot), kind: kindLabel(s.kind), project: s.project, model: sl.model, total: all, calls: sl.tok.calls, start: s.t0, noreply: s.noreply, pr: s.pr, startup: s.startup, cats })
     }
     // PR cost uses the whole session (a run belongs to one PR), not only the part inside the window.
     if (s.project && s.kind.startsWith('station:')) {
@@ -662,9 +664,14 @@ export function build(input: BuildInput): Summary {
     for (const r of runs) if (Date.parse(r.time) >= fromMs && r.ref.startsWith('pr#')) active.add(project + '#' + r.ref.slice(3))
   }
 
-  const filter = input.filter ?? {}
-  const w = where(sessions, fromDay, toDay, filter)
-  const limits = limitGroups(sessions.filter((s) => matches(s, filter) && !s.sub), fromMs, (s) => [botName(s.bot), kindLabel(s.kind)])
+  const filter = { ...input.filter }
+  // Older panels sent folder-derived names. An exact key always wins.
+  if (filter.bot && !sessions.some((s) => s.bot === filter.bot)) {
+    filter.bot = sessions.find((s) => botName(s.bot) === filter.bot)?.bot ?? filter.bot
+  }
+  const botLabels = Object.fromEntries(sessions.map((s) => [s.bot, s.botLabel ?? botName(s.bot)]))
+  const w = where(sessions, fromDay, toDay, filter, botLabels)
+  const limits = limitGroups(sessions.filter((s) => matches(s, filter) && !s.sub), fromMs, (s) => [s.bot, kindLabel(s.kind)])
   const limit = limitIdea(limits, w.total)
   if (limit) w.insights = [...w.insights, limit].sort((a, b) => b.save - a.save)
 
@@ -675,6 +682,7 @@ export function build(input: BuildInput): Summary {
     to: toDay,
     totals: totalsOf(sessions, fromDay, toDay),
     prev: totalsOf(sessions, prevFrom, prevTo),
+    botLabels,
     byBot: finish(byBot),
     byKind: finish(byKind),
     byModel: finish(byModel),
