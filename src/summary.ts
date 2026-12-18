@@ -98,6 +98,8 @@ export type Summary = {
   prev: Totals
   byBot: Group[]
   byKind: Group[]
+  /** Tokens per factory station in the span, keyed as the run's prompt names it ("Station: reviewer"), for summary.json. */
+  byStation: Record<string, number>
   byModel: Group[]
   byDay: Group[]
   top: TopSession[]
@@ -597,6 +599,7 @@ export function build(input: BuildInput): Summary {
   const byKind = new Map<string, Group>()
   const byModel = new Map<string, Group>()
   const byDay = new Map<string, Group>()
+  const byStation: Record<string, number> = {}
   const top: TopSession[] = []
   // ws → PR, from run logs that record the worktree of the run (exact); else the session's own guess.
   const wsPr = new Map<string, number>()
@@ -613,6 +616,10 @@ export function build(input: BuildInput): Summary {
       const cats = catsOf(s, fromDay, toDay)
       group(byBot, botName(s.bot), sl.tok, s.noreply, true, cats)
       group(byKind, kindLabel(s.kind), sl.tok, s.noreply, true, cats)
+      if (s.kind.startsWith('station:')) {
+        const st = s.kind.slice('station:'.length)
+        byStation[st] = (byStation[st] ?? 0) + all
+      }
       const seenDay = new Set<string>()
       for (const r of s.rows) {
         if (r.day < fromDay || r.day > toDay) continue
@@ -677,6 +684,7 @@ export function build(input: BuildInput): Summary {
     prev: totalsOf(sessions, prevFrom, prevTo),
     byBot: finish(byBot),
     byKind: finish(byKind),
+    byStation,
     byModel: finish(byModel),
     byDay: finish(byDay, true),
     top: top.sort((a, b) => b.total - a.total).slice(0, 25),
@@ -699,6 +707,7 @@ export type SummaryFile = {
   days: number
   filter: Filter
   totals: { tokens: number; calls: number; sessions: number; rereadShare: number; startupAvg: number }
+  byStation: Record<string, number>
   optimize: {
     id: string; title: string; category: string; now: number; save: number; effort: Effort
     steps: string[]; bots: [string, number][]; stations: [string, number][]
@@ -713,6 +722,7 @@ export function summaryFile(s: Summary): SummaryFile {
     days: s.days,
     filter: w.filter,
     totals: { tokens: w.total, calls: w.calls, sessions: w.sessions, rereadShare: w.rereadShare, startupAvg: w.startupAvg },
+    byStation: s.byStation,
     optimize: w.insights.map((i) => ({
       id: i.id, title: i.title, category: i.cat, now: i.now, save: i.save, effort: i.effort,
       steps: i.steps ?? [], bots: i.bots ?? [], stations: i.stations ?? []

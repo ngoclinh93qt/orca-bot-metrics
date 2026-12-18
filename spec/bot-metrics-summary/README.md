@@ -11,6 +11,7 @@ sees half of it. While a scan runs, the panel can show the sessions read so far;
   "days": 7,
   "filter": {},
   "totals": { "tokens": 2030000000, "calls": 41200, "sessions": 318, "rereadShare": 0.96, "startupAvg": 21400 },
+  "byStation": { "builder-opus": 900000000, "checker": 410000000, "qa": 150000000, "reviewer": 33000000 },
   "optimize": [
     {
       "id": "noreply", "title": "Check for work before starting a model", "category": "Startup context",
@@ -34,6 +35,7 @@ sees half of it. While a scan runs, the panel can show the sessions read so far;
 | `totals.calls`, `totals.sessions` | model calls and runs |
 | `totals.rereadShare` | from 0 to 1: the share of `tokens` that was a re-read of something already in the context |
 | `totals.startupAvg` | the average size, in tokens, of a run's first call (its start-up context) |
+| `byStation` | tokens per factory station in the window, keyed as the run's prompt names it (`Station: builder-opus` → `builder-opus`), counted as Usage counts them (every token of the run on a day in the window). A station with no runs in the window is absent; chats and Look around runs are in no station, so the values add up to about `totals.tokens` or less |
 | `optimize[]` | the saving ideas, the largest `save` first. Empty when there are no runs or nothing worth saving |
 | `optimize[].id` | `startup`, `startup-<bot>`, `lists`, `dumps`, `gh`, `file`, `thinking`, `long`, `compact`, `noreply`, `lookaround`, `cold` or `limit` |
 | `optimize[].title` | the idea, as the panel shows it. Text for people: do not match on it |
@@ -61,5 +63,6 @@ sees half of it. While a scan runs, the panel can show the sessions read so far;
 ```sh
 f=~/.orca/state/bot-metrics/summary.json
 jq -r '(now * 1000 - .generatedAt) / 3600000 | "age in hours: \(.)"' "$f"
+jq -r '.byStation | to_entries[] | "\(.value)\t\(.key)"' "$f"
 jq -r '.optimize[] | select(.effort == "quick") | "\(.save)\t\(.title)\t\(.stations[0][0] // "-")"' "$f"
 ```

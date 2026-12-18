@@ -58,6 +58,8 @@ test('writes summary.json after a scan: the 7-day view without a filter', async 
   assert.equal(f.totals.sessions, 2)
   assert.equal(f.totals.startupAvg, 4505)
   assert.ok(f.totals.rereadShare > 0 && f.totals.rereadShare < 1)
+  // Per station, keyed as the prompt names it (Bot Factory's budget.sh reads it): the Claude reviewer run and the Codex QA run.
+  assert.deepEqual(f.byStation, { reviewer: 12400, qa: 6570 })
   assert.deepEqual(f.optimize.map((i: any) => i.id), s.where.insights.map((i: any) => i.id))
   for (const [i, want] of f.optimize.map((x: any, n: number) => [x, s.where.insights[n]])) {
     assert.deepEqual(i, {
