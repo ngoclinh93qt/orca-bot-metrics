@@ -796,7 +796,7 @@
       if (S.err) return '<button class="btn" data-act="refresh">Try again</button>'
       return `<div class="pn"><div class="bd"><div class="mu">Reading the bots' transcripts… the first scan takes a few seconds.</div><div class="skel"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:56%"></div></div></div>`
     }
-    if (!d.totals.sessions && S.view !== 'notes') return panel('No runs', 'var(--mu)', empty('No bot runs found', `<p>Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex and omp sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.</p>`))
+    if (!d.totals.sessions && S.view !== 'notes') return panel('No runs', 'var(--mu)', empty('No bot runs found', `<p>Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> Codex and omp sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>, and Cursor CLI sessions started in a bot folder (<code>~/.cursor/acp-sessions</code>, and <code>~/.grok/agent-host/sessions</code> when cursor-agent runs on the Grok agent host). Run a bot, then refresh.</p>`))
     switch (S.view) {
       case 'optimize': return optimizeView(d)
       case 'where': return whereView(d)
@@ -812,6 +812,8 @@
     const t = d.totals, w = d.where
     const out = (w.cats.find((c) => c.cat === 'Output') || {}).total || 0
     let h = `<p class="lede">${S.days === 1 ? 'Today' : 'In ' + S.days + ' days'} the bots used <b>${fmt(t.total)}</b> tokens. <b>${p1(100 * w.rereadShare)}</b> of it was re-reading context they already had; new output was <b>${p1(pct(out, w.total))}</b>.</p>`
+    const ct = d.cursorTokens
+    if (ct && (ct.recordedRuns || ct.estimatedRuns)) h += `<p class="mu" style="margin:-4px 0 10px">Cursor runs: <b>${fmt(ct.recordedTokens)}</b> tokens recorded by the agent host (${int(ct.recordedRuns)} runs); <b>${fmt(ct.estimatedTokens)}</b> tokens <b>estimated</b> (${int(ct.estimatedRuns)} runs). Older Cursor CLI sessions store no token usage, so their tokens are estimated from the stored conversation and Cursor's own context size.</p>`
     h += `<div class="kpis">
       ${kpi('var(--org)', 'Tokens', fmt(t.total), delta(t.total, d.prev.total))}
       ${kpi('var(--blu)', 'Calls', int(w.calls), `in ${int(t.sessions)} runs · ${w.sessions ? Math.round(w.calls / w.sessions) : 0}/run`)}
