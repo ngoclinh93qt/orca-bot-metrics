@@ -1,4 +1,4 @@
-// Collector: reads each bot's Claude Code, Codex and omp transcripts plus every project's factory run log,
+// Collector: reads each bot's Claude Code, Codex, omp and Cursor CLI transcripts plus every project's factory run log,
 // and builds the numbers the panel shows. Pure Node, no Orca API, so it can be tested on its own.
 // Only numbers and short titles leave this file: prompt and reply text is never stored.
 import { execFile } from 'node:child_process'
@@ -8,13 +8,14 @@ import * as path from 'node:path'
 import * as readline from 'node:readline'
 import { Attributor, baseName, chars, emptyOwn, toolCat, toolKey, type Breakdown, type Cat, type Own, type Step } from './attrib'
 import { addHit, limitOf, type LimitHit } from './limits'
+import { cursorSources, cursorText, readCursorStore, type CursorMsg } from './cursor'
 
 export type Tok = { inp: number; cw: number; cr: number; out: number; calls: number }
 export type DayModel = Tok & { day: string; model: string }
 export type Session = {
   id: string
   bot: string
-  prov: 'claude' | 'codex' | 'omp'
+  prov: 'claude' | 'codex' | 'omp' | 'cursor'
   kind: string // station:<name> | chat
   project: string // factory project name, or ''
   projectPath: string
@@ -34,6 +35,8 @@ export type Session = {
   compactions: number
   /** Limits the run hit (Claude only), when any. */
   limits?: LimitHit[]
+  /** Cursor only: `recorded` when the host saved the real token usage, `estimated` when tokens were estimated from the stored text. */
+  tokens?: 'recorded' | 'estimated'
 }
 type FileEntry = { size: number; mtime: number; session: Session | null }
 type Cache = { v: number; files: Record<string, FileEntry> }
@@ -43,7 +46,7 @@ export type { Run }
 
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
-const CACHE_VERSION = 9
+const CACHE_VERSION = 10
 export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
 // The version is in the file name, so two copies of the plugin on different versions keep their own cache.
 const CACHE_FILE = path.join(STATE_DIR, `cache-v${CACHE_VERSION}.json`)
@@ -53,7 +56,9 @@ const BOT_NAMES: Record<string, string> = { monicai: 'Monica', 'big-head': 'Big 
 export function botName(folder: string): string {
   const at = folder.indexOf('@')
   if (at > 0) return `${botName(folder.slice(0, at))} (${folder.slice(at + 1)})`
-  return BOT_NAMES[folder] ?? folder.charAt(0).toUpperCase() + folder.slice(1)
+  // Orca names newer bot folders `<name>-<bot id>`, e.g. monica-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d.
+  const plain = folder.replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, '')
+  return BOT_NAMES[plain] ?? plain.charAt(0).toUpperCase() + plain.slice(1)
 }
 export function total(t: Tok): number {
   return t.inp + t.cw + t.cr + t.out
@@ -517,6 +522,217 @@ async function readOmp(file: string, folderBot: string): Promise<Session | null>
   }
 }
 
+/** Characters of a Cursor message's content as the model sees it: text, reasoning, tool arguments and tool results. */
+function cursorChars(content: unknown): number {
+  if (typeof content === 'string') return content.length
+  if (!Array.isArray(content)) return 0
+  let n = 0
+  for (const x of content as any[]) {
+    if (!x || typeof x !== 'object') continue
+    if (typeof x.text === 'string') n += x.text.length
+    if (x.type === 'tool-call') n += JSON.stringify(x.args ?? {}).length
+    if (x.type === 'tool-result') n += typeof x.result === 'string' ? x.result.length : x.result == null ? 0 : JSON.stringify(x.result).length
+  }
+  return n
+}
+
+/** Splits `total` over `weights` into whole numbers that add up to `total` (largest remainder). */
+function share(total: number, weights: number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0)
+  if (!weights.length) return []
+  const raw = weights.map((w) => (sum > 0 ? (total * w) / sum : total / weights.length))
+  const out = raw.map(Math.floor)
+  let left = Math.round(total) - out.reduce((a, b) => a + b, 0)
+  const order = raw.map((r, i) => [r - Math.floor(r), i] as const).sort((a, b) => b[0] - a[0])
+  for (let k = 0; left > 0 && k < order.length; k++, left--) out[order[k][1]]++
+  return out
+}
+
+type CursorCall = { ms: number; model: string; own: ReturnType<typeof emptyOwn>; before: number; outChars: number; adds: [Cat, string, number][] }
+
+/**
+ * Tokens of each model call of a Cursor session.
+ * Real usage (Grok agent host usage.json) gives the session totals, which are spread over the calls: input by each
+ * call's estimated context size, output by each reply's size. Without it, each call's context is estimated from
+ * Cursor's own context breakdown: the start-up part (system prompt, tools, rules, skills, MCP, subagents) plus the
+ * conversation so far, placed between the first prompt and the end of the session by characters; the reply's output
+ * is its characters at the breakdown's characters per token. Input is split into cache reads (the context the
+ * previous call already had) and cache writes (what is new).
+ */
+function cursorTokens(
+  store: { messages: CursorMsg[]; context: { used: number; base: number; conv: number; convChars: number } | null; usage: { input: number; output: number; cacheRead: number; cacheWrite: number } | null },
+  calls: CursorCall[]
+): { inp: number; cw: number; cr: number; out: number; ctx: number }[] {
+  const n = calls.length
+  if (!n) return []
+  let total = 0
+  for (const m of store.messages) if (m.role !== 'system') total += cursorChars(m.content)
+  const ctx = store.context
+  const ratio = ctx && ctx.conv > 0 && ctx.convChars > 0 ? ctx.conv / ctx.convChars : 1 / 3
+  const base = ctx ? ctx.base : 0
+  const shape = calls.map((c, i) => {
+    if (!ctx) return Math.max(1, Math.round(c.before * ratio))
+    // Progress through the conversation: the share of its characters that was in the context before this call.
+    const p = total > 0 ? Math.min(1, c.before / total) : 1
+    const end = Math.max(ctx.used, base)
+    return Math.max(1, Math.round(base + (end - base) * p))
+  })
+  const u = store.usage
+  const inputs = u ? share(u.input, shape) : shape
+  const outs = u ? share(u.output, calls.map((c) => Math.max(1, c.outChars))) : calls.map((c) => Math.round(c.outChars * ratio))
+  const res = calls.map((_, i) => ({ inp: 0, cw: 0, cr: 0, out: outs[i], ctx: inputs[i] }))
+  // Cache split: each call reads the previous call's context from the cache again and writes what is new.
+  const readW = inputs.map((x, i) => (i === 0 ? 0 : Math.min(x, inputs[i - 1])))
+  const writeW = inputs.map((x, i) => (i === 0 ? x : Math.max(0, x - inputs[i - 1])))
+  let reads: number[]
+  let writes: number[]
+  if (u) {
+    const cr = Math.min(u.cacheRead, u.input)
+    const cw = Math.min(u.cacheWrite, u.input - cr)
+    reads = share(cr, readW.some((x) => x > 0) ? readW : inputs)
+    writes = share(cw, writeW.some((x) => x > 0) ? writeW : inputs)
+  } else {
+    reads = readW
+    writes = writeW
+  }
+  res.forEach((r, i) => {
+    r.cr = Math.min(reads[i], inputs[i])
+    r.cw = Math.min(writes[i], inputs[i] - r.cr)
+    r.inp = inputs[i] - r.cr - r.cw
+  })
+  return res
+}
+
+/** Cursor tool names as the Claude Code tools they match, so categories and write checks line up. */
+const CURSOR_TOOLS: Record<string, string> = {
+  Shell: 'Bash', Read: 'Read', Edit: 'Edit', Write: 'Write', MultiEdit: 'MultiEdit', Grep: 'Grep', Glob: 'Glob',
+  WebSearch: 'WebSearch', WebFetch: 'WebFetch', Task: 'Task'
+}
+
+/**
+ * One Cursor CLI session started in a bot folder (`~/.cursor/acp-sessions/<id>/store.db`, or
+ * `~/.grok/agent-host/sessions/<id>/session.sqlite` when cursor-agent runs on the Grok agent host).
+ * Every model reply counts as a call; its tokens are the recorded usage when the host saved it, else an estimate.
+ * Replies are grouped by turn, and each turn is dated by its own step times.
+ */
+export function readCursor(file: string, folderBot: string): Session | null {
+  const store = readCursorStore(file)
+  if (!store) return null
+  const votes = new Map<number, number>()
+  const tools = new Map<string, [string, any]>()
+  const at = new Attributor()
+  const rows = new Map<string, DayModel>()
+  let bot = folderBot
+  let first: string | null = null
+  let last = ''
+  let wrote = false
+  let ws = ''
+  // The system prompt can name the configured model (e.g. sonnet) while the run used another (opus),
+  // so a model named on a reply wins.
+  let model =
+    store.messages.find((m) => m.role === 'assistant' && m.model)?.model ?? store.messages.find((m) => m.role === 'system' && m.model)?.model ?? ''
+  let seenUser = false
+  let turn = -1
+  let calls = 0
+  let before = 0
+  const made: CursorCall[] = []
+  let adds: [Cat, string, number][] = []
+  const turnTime = (i: number): number => {
+    const t = store.turns[i]
+    return t?.start || store.createdAt || 0
+  }
+  for (const m of store.messages) {
+    const parts: any[] = Array.isArray(m.content) ? m.content : []
+    if (m.role === 'user') {
+      const text = cursorText(m.content)
+      if (!ws) {
+        const w = WS_RE.exec(text)
+        if (w) ws = w[1]
+      }
+      // The first user message is Cursor's own context block (user_info, rules), not a prompt.
+      if (!seenUser && typeof m.content === 'string') {
+        seenUser = true
+        adds.push(['Harness lists', 'Workspace state', text.length])
+        before += cursorChars(m.content)
+        continue
+      }
+      seenUser = true
+      before += cursorChars(m.content)
+      turn++
+      if (text.length < 200_000) countPrs(text, votes)
+      if (first === null) first = text
+      adds.push(['Prompts', 'Messages', text.length])
+      continue
+    }
+    if (m.role === 'tool') {
+      before += cursorChars(m.content)
+      for (const c of parts) {
+        if (c?.type !== 'tool-result') continue
+        const [name, input] = tools.get(c.toolCallId) ?? [CURSOR_TOOLS[String(c.toolName ?? '')] ?? String(c.toolName ?? '?'), {}]
+        const r = c.result
+        adds.push([toolCat(name), toolKey(name, input), typeof r === 'string' ? r.length : chars(r)])
+        if (!ws && typeof r === 'string') {
+          const w = WS_RE.exec(r)
+          if (w) ws = w[1]
+        }
+      }
+      continue
+    }
+    if (m.role !== 'assistant') continue
+    if (m.model) model = m.model
+    const own = emptyOwn()
+    if (typeof m.content === 'string') {
+      last = m.content
+      own.Replies += m.content.length
+    }
+    for (const c of parts) {
+      if (c?.type === 'text' && typeof c.text === 'string') {
+        last = c.text
+        own.Replies += c.text.length
+      } else if (c?.type === 'reasoning') own.Thinking += (typeof c.text === 'string' ? c.text.length : 0) || 300
+      else if (c?.type === 'tool-call') {
+        const name = CURSOR_TOOLS[String(c.toolName ?? '')] ?? String(c.toolName ?? '?')
+        const args = c.args && typeof c.args === 'object' ? { ...c.args, ...(c.args.path && !c.args.file_path ? { file_path: c.args.path } : {}) } : {}
+        const input = JSON.stringify(c.args ?? {})
+        own['Tool calls'] += input.length
+        tools.set(c.toolCallId, [name, args])
+        if (!wrote) wrote = writes(name, typeof c.args?.command === 'string' ? c.args.command : '')
+        if (input.length < 20_000) countPrs(input, votes)
+        if (!ws) {
+          const w = WS_RE.exec(input)
+          if (w) ws = w[1]
+        }
+      }
+    }
+    const ms = turnTime(Math.max(turn, 0))
+    const outChars = own.Replies + own.Thinking + own['Tool calls']
+    if (ms) {
+      made.push({ ms, model: model || 'cursor', own, before, outChars, adds })
+      calls++
+    }
+    adds = []
+    before += cursorChars(m.content)
+  }
+  if (!calls) return null
+  const toks = cursorTokens(store, made)
+  made.forEach((c, i) => {
+    const t = toks[i]
+    for (const [cat, key, size] of c.adds) at.add(cat, key, size)
+    addRow(rows, c.ms, c.model, { inp: t.inp, cw: t.cw, cr: t.cr, out: t.out })
+    at.call(c.ms, t.ctx, t.out, c.own, t.cr)
+  })
+  const starts = store.turns.map((t) => t.start).filter(Boolean)
+  const ends = store.turns.map((t) => t.end).filter(Boolean)
+  const t0 = starts.length ? Math.min(...starts) : store.createdAt
+  const t1 = ends.length ? Math.max(...ends) : t0
+  return {
+    id: store.id, bot, prov: 'cursor', ...classify(first ?? ''), rows: [...rows.values()],
+    noreply: !wrote && last.slice(-200).includes('NO_REPLY'),
+    t0, t1, ws, pr: topVote(votes), sub: false, ...at.finish(dayOf),
+    tokens: store.usage ? 'recorded' : 'estimated'
+  }
+}
+
 function walk(dir: string, out: string[], sinceMs: number): void {
   let ents: fs.Dirent[]
   try {
@@ -633,7 +849,7 @@ export async function extraRoots(): Promise<Root[]> {
 // A bot's Claude Code folder: <home path>--orca-bots-<bot>, or the scratchpad of one of its sessions.
 const CLAUDE_BOT_RE = /--orca-bots-(.+?)(?:-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-scratchpad)?$/
 
-type Source = { file: string; bot: string; host: string; prov: Session['prov'] }
+type Source = { file: string; bot: string; host: string; prov: Session['prov']; size?: number; mtime?: number }
 
 /** The transcript files of one home changed since `since`. */
 function sources(home: string, host: string, since: number): Source[] {
@@ -682,6 +898,8 @@ function sources(home: string, host: string, since: number): Source[] {
       }
     }
   }
+  // Cursor CLI: one SQLite store per session; the bot comes from the session's working folder (meta.json).
+  for (const c of cursorSources(home, since)) files.push({ file: c.file, bot: c.bot, host, prov: 'cursor', size: c.size, mtime: c.mtime })
   return files
 }
 
@@ -715,14 +933,16 @@ export async function scan(
   let reused = 0
   let dirty = 0
   let told = Date.now()
-  for (const { file, bot, host, prov } of files) {
+  for (const { file, bot, host, prov, size, mtime } of files) {
     if (shouldStop?.()) break
     if (onProgress && Date.now() - told >= 1000) {
       told = Date.now()
       onProgress({ sessions: sessions.slice(), done: scanned + reused, total: files.length, reused, ms: told - started })
       await new Promise((resolve) => setImmediate(resolve))
     }
-    let st: fs.Stats
+    let st: { size: number; mtimeMs: number }
+    if (size !== undefined && mtime !== undefined) st = { size, mtimeMs: mtime }
+    else
     try {
       st = fs.statSync(file)
     } catch {
@@ -736,7 +956,7 @@ export async function scan(
     } else {
       let s: Session | null = null
       try {
-        s = prov === 'codex' ? await readCodex(file) : prov === 'omp' ? await readOmp(file, bot) : await readClaude(file, bot)
+        s = prov === 'cursor' ? readCursor(file, bot) : prov === 'codex' ? await readCodex(file) : prov === 'omp' ? await readOmp(file, bot) : await readClaude(file, bot)
       } catch {
         s = null
       }

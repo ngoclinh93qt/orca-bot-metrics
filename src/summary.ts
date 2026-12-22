@@ -115,6 +115,8 @@ export type Summary = {
   markers: Marker[]
   scan: { files: number; reused: number; ms: number; total?: number } | null // total: while scanning, files to read
   scanning: boolean
+  /** Cursor runs in the span: tokens from the host's recorded usage, and tokens estimated from the stored text. */
+  cursorTokens: { recordedRuns: number; recordedTokens: number; estimatedRuns: number; estimatedTokens: number }
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -671,6 +673,19 @@ export function build(input: BuildInput): Summary {
 
   const filter = input.filter ?? {}
   const w = where(sessions, fromDay, toDay, filter)
+  const cursorTokens = { recordedRuns: 0, recordedTokens: 0, estimatedRuns: 0, estimatedTokens: 0 }
+  for (const s of sessions) {
+    if (s.prov !== 'cursor' || !s.tokens || !matches(s, filter)) continue
+    const sl = slice(s, fromDay, toDay)
+    if (!sl) continue
+    if (s.tokens === 'recorded') {
+      cursorTokens.recordedRuns++
+      cursorTokens.recordedTokens += total(sl.tok)
+    } else {
+      cursorTokens.estimatedRuns++
+      cursorTokens.estimatedTokens += total(sl.tok)
+    }
+  }
   const limits = limitGroups(sessions.filter((s) => matches(s, filter) && !s.sub), fromMs, (s) => [botName(s.bot), kindLabel(s.kind)])
   const limit = limitIdea(limits, w.total)
   if (limit) w.insights = [...w.insights, limit].sort((a, b) => b.save - a.save)
@@ -696,7 +711,8 @@ export function build(input: BuildInput): Summary {
     cats: CATS,
     markers: input.markers,
     scan: input.scan,
-    scanning: input.scanning
+    scanning: input.scanning,
+    cursorTokens
   }
 }
 
@@ -708,6 +724,8 @@ export type SummaryFile = {
   filter: Filter
   totals: { tokens: number; calls: number; sessions: number; rereadShare: number; startupAvg: number }
   byStation: Record<string, number>
+  /** Cursor runs in the span, split by whether their tokens were recorded by the host or estimated. */
+  cursorTokens?: Summary['cursorTokens']
   optimize: {
     id: string; title: string; category: string; now: number; save: number; effort: Effort
     steps: string[]; bots: [string, number][]; stations: [string, number][]
@@ -723,6 +741,7 @@ export function summaryFile(s: Summary): SummaryFile {
     filter: w.filter,
     totals: { tokens: w.total, calls: w.calls, sessions: w.sessions, rereadShare: w.rereadShare, startupAvg: w.startupAvg },
     byStation: s.byStation,
+    cursorTokens: s.cursorTokens,
     optimize: w.insights.map((i) => ({
       id: i.id, title: i.title, category: i.cat, now: i.now, save: i.save, effort: i.effort,
       steps: i.steps ?? [], bots: i.bots ?? [], stations: i.stations ?? []
