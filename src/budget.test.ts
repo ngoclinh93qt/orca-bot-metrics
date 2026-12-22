@@ -1,6 +1,6 @@
 // The weekly token budget: the week's spend, a straight-line forecast, and station budgets.
 import { assert, test } from 'orca/testing'
-import { budgetOf, cleanBudget, parseTokens, weekStart } from './budget'
+import { budgetOf, budgetText, cleanBudget, overBudget, parseTokens, shortTokens, weekStart } from './budget'
 import { dayOf, type Session } from './collect'
 
 const H = 3_600_000
@@ -49,4 +49,21 @@ test('spend so far, a straight-line forecast to the end of the week, and station
   assert.deepEqual(b.stations, [{ key: 'Review', budget: 150, spent: 100, forecast: 200 }, { key: 'qa', budget: 10, spent: 50, forecast: 100 }])
   // In the first hours the forecast is marked as too early to act on.
   assert.equal(budgetOf(sessions, cleanBudget({ total: 200 }), mon + 2 * H)!.early, true)
+})
+
+test('names the budgets the forecast goes over, never in the first hours of the week', () => {
+  const mon = new Date(2026, 11, 14).getTime()
+  const now = mon + 3.5 * 24 * H
+  const sessions = [run('station:reviewer', dayOf(mon + H), 100), run('station:qa', dayOf(mon + 26 * H), 50)]
+  const at = (b: object, t = now) => budgetOf(sessions, cleanBudget(b), t)
+  assert.deepEqual(overBudget(at({ total: 200, stations: { Review: 250, qa: 10 } })), [
+    { key: 'All bots=200', name: 'All bots', budget: 200, forecast: 300 }, { key: 'qa=10', name: 'qa', budget: 10, forecast: 100 }
+  ])
+  assert.deepEqual(overBudget(at({ total: 300 })), [])
+  assert.deepEqual(overBudget(at({ total: 1 }, mon + 2 * H)), [])
+  assert.deepEqual(overBudget(null), [])
+  assert.equal(budgetText(at({ total: 200 })!), 'Tokens: heading for 150%')
+  assert.equal(budgetText(at({ stations: { qa: 10, Review: 200 } })!), 'Tokens: heading for 1000%')
+  assert.equal(budgetText(at({ total: 200 }, mon + 2 * H)!), 'Tokens: 75% used')
+  assert.deepEqual([999, 1500, 85e6, 1.23e9].map(shortTokens), ['999', '1.5k', '85M', '1.2B'])
 })

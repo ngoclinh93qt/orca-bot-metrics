@@ -18,7 +18,7 @@ orca plugin install ngoclinh93qt/orca-bot-metrics --approve <fingerprint>
 orca plugin open ngoclinh93qt.bot-metrics --panel bot-metrics
 ```
 
-Needs Orca 1.4.246 or newer and bots that run Claude Code, Codex or omp. The full guide, with the
+Needs Orca 1.4.248 or newer and bots that run Claude Code, Codex or omp. The full guide, with the
 Canvas set-up, updates and troubleshooting, is in [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Made for Orca Bot Factory
@@ -58,6 +58,9 @@ Claude Code only for now: its transcripts record the limit and its reset time.
 one per station, like `Review=150M`), with a straight-line forecast to the end of the week. Pick the day your
 account's weekly limit resets as the start of the week. When the forecast is over budget, Optimize lists the
 ideas that would bring it back under. The budget is kept in the plugin's own storage on this machine.
+With a budget set, Bot Metrics checks the forecast every hour, also with the panel closed. When the total or a station
+heads over its budget, it shows one notification for that week (none in the week's first 12 hours, when the forecast is
+too rough), and the status bar shows where the week is heading.
 
 <img src="docs/images/usage.jpg" alt="Usage view" width="100%">
 

@@ -88,3 +88,28 @@ export function budgetOf(sessions: Session[], settings: BudgetSettings, now: num
     stations: names.map((key) => ({ key, budget: settings.stations[key], spent: byStation.get(key) ?? 0, forecast: ahead(byStation.get(key) ?? 0) }))
   }
 }
+
+export type OverLine = { key: string; name: string; budget: number; forecast: number }
+
+/** The budgets this week's forecast goes over: the total first, then stations. Empty while the forecast is too early. */
+export function overBudget(v: BudgetView | null): OverLine[] {
+  if (!v || v.early) return []
+  // The budget is part of the key: raising it and going over again is news.
+  const line = (name: string, budget: number, forecast: number): OverLine => ({ key: `${name}=${budget}`, name, budget, forecast })
+  const out = v.over > 0 ? [line('All bots', v.settings.total, v.forecast)] : []
+  for (const s of v.stations) if (s.forecast > s.budget) out.push(line(s.key, s.budget, s.forecast))
+  return out
+}
+
+/** "1.2B", "85M", "800k": short enough for a notification. */
+export function shortTokens(n: number): string {
+  for (const [mult, unit] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'k']] as const) if (n >= mult) return `${Number((n / mult).toFixed(n / mult < 10 ? 1 : 0))}${unit}`
+  return String(n)
+}
+
+/** This week in one line: what the status bar shows, from the total or else the station furthest over. */
+export function budgetText(v: BudgetView): string {
+  const lines = v.settings.total ? [{ budget: v.settings.total, spent: v.spent, forecast: v.forecast }] : v.stations
+  const pct = (pick: 'spent' | 'forecast') => Math.max(...lines.map((l) => Math.round((l[pick] / l.budget) * 100)))
+  return v.early ? `Tokens: ${pct('spent')}% used` : `Tokens: heading for ${pct('forecast')}%`
+}

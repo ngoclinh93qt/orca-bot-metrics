@@ -5,7 +5,7 @@ machine and shows where their tokens go. Nothing is sent anywhere.
 
 ## What you need
 
-- **Orca 1.4.246 or newer**, with plugins turned on: `orca plugin system on`.
+- **Orca 1.4.248 or newer**, with plugins turned on: `orca plugin system on`.
 - **Bots in Orca** that run Claude Code, Codex or omp. Bot Metrics finds their transcripts on its own:
   - Claude Code: `~/.claude/projects/*--orca-bots-*`
   - Codex: `~/.codex/sessions`, for sessions whose working folder is `~/.orca/bots/<bot>`
@@ -35,7 +35,8 @@ written:
 
 - run its own worker process on this machine, as your user;
 - keep data in its own storage folder;
-- add one panel, "Bot Metrics".
+- show notifications (only when a weekly token budget you set is heading over);
+- add one panel, "Bot Metrics", and a status bar item for that budget.
 
 Orca also prints a **fingerprint** for exactly this version and these files. If you are happy with
 that, run the same command again with it:

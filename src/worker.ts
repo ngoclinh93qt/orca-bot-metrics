@@ -3,12 +3,14 @@
 // writes its own cache and summary.json in ~/.orca/state/bot-metrics. Its other writes: a one-line note for Bot Factory
 // (.git/factory/team-focus.json) when the owner asks to see a bot there, and, when the owner deletes artifacts,
 // a delete line in the store's index and the files moved to the Trash. It sends nothing anywhere.
+// With a weekly token budget set, it also checks the forecast every hour and shows one notification when it goes over.
+// Orca keeps this worker running with the panel closed because the manifest has a status bar item.
 import { execFile } from 'node:child_process'
 import * as path from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { buildArtifacts, deleteArtifacts, fileOf, openable, previewOf, readArtifacts, storeDir, thumbOf } from './artifacts'
 import { buildBoard, readBoard } from './board'
-import { budgetOf, cleanBudget } from './budget'
+import { budgetOf, budgetText, cleanBudget, overBudget, shortTokens, type BudgetView } from './budget'
 import { buildCanvas } from './canvas'
 import { readChanges } from './changes'
 import { leaveFocus, openFactory } from './factory'
@@ -17,6 +19,10 @@ import { build, sessionDetail, summaryFile, type Filter, type Marker, type Summa
 
 const MARKERS = 'markers'
 const BUDGET = 'budget'
+/** Storage: the week (its start) and the budgets already told as going over in it. */
+const TOLD = 'budgetTold'
+const FIRST_CHECK_MS = 30_000
+const CHECK_MS = 3_600_000
 const SCAN_DAYS = 30 // enough for a 14-day view plus the 14 days before it
 const FRESH_MS = 60_000
 const WAIT_MS = 1500 // how long metrics.get waits for a scan before it answers with what is read so far
@@ -108,6 +114,54 @@ function cleanFilter(f: Filter | undefined): Filter {
 }
 
 export default function activate(orca: OrcaWorkerApi): void {
+  /** This week against the budget, or null when none is set (then nothing is scanned). */
+  const thisWeek = async (): Promise<BudgetView | null> => {
+    const settings = cleanBudget(await orca.storage.get(BUDGET))
+    if (!budgetOf([], settings, Date.now())) return null
+    await ensureScan(false)
+    return budgetOf(sessions, settings, Date.now())
+  }
+
+  /** Updates the status bar and tells each budget at most once a week. `quiet`: the owner is looking at the numbers now
+   *  (just set the budget), so what is already over counts as told. */
+  const checkBudget = async (quiet: boolean): Promise<BudgetView | null> => {
+    const v = await thisWeek()
+    const over = overBudget(v)
+    await orca.host.call('statusBar.update', v ? { id: 'budget', visible: true, text: budgetText(v), tone: over.length ? 'warning' : 'neutral', tooltip: 'Bot Metrics: this week against your token budget' } : { id: 'budget', visible: false })
+    if (!v || !over.length) return v
+    const stored = (await orca.storage.get(TOLD)) as { week?: unknown; keys?: unknown } | null
+    const told = stored?.week === v.from && Array.isArray(stored.keys) ? (stored.keys as string[]) : []
+    const fresh = over.filter((l) => !told.includes(l.key))
+    if (!fresh.length) return v
+    // Noted before it is shown: a notification lost to an error stays in the status bar, a repeated one nags.
+    await orca.storage.set(TOLD, { week: v.from, keys: [...told, ...fresh.map((l) => l.key)] })
+    if (!quiet) {
+      const reset = new Date(v.to).toLocaleDateString('en-US', { weekday: 'long' })
+      await orca.host.call('notifications.show', {
+        title: 'Token forecast is over this week\'s budget',
+        body: fresh.slice(0, 4).map((l) => `${l.name}: heading for ${shortTokens(l.forecast)} of ${shortTokens(l.budget)}`).join('\n') + `\nThe week starts again on ${reset}. Optimize lists what to cut.`
+      })
+    }
+    return v
+  }
+  let last: Promise<unknown> = Promise.resolve()
+  /** One check at a time, in order, so two never tell the same thing. */
+  const check = (quiet = false): Promise<BudgetView | null> => {
+    const next = last.then(() => checkBudget(quiet))
+    last = next.catch((e) => orca.log(`budget check failed: ${e instanceof Error ? e.message : String(e)}`))
+    return next
+  }
+  const watch = () => void check().catch(() => {}) // logged in check()
+
+  orca.commands.register('bot-metrics.budget', async () => {
+    const v = await check()
+    if (!v) return 'No weekly token budget is set. Set one in Bot Metrics under Optimize.'
+    const line = (name: string, l: { spent: number; forecast: number }, budget: number) => `${name}: ${shortTokens(l.spent)} used, heading for ${shortTokens(l.forecast)} of ${shortTokens(budget)}`
+    return [...(v.settings.total ? [line('All bots', v, v.settings.total)] : []), ...v.stations.map((s) => line(s.key, s, s.budget)), ...(v.early ? ['The week has just started, so the forecast is rough.'] : [])].join('\n')
+  })
+  setTimeout(watch, FIRST_CHECK_MS).unref()
+  setInterval(watch, CHECK_MS).unref()
+
   orca.panels.handle('metrics.get', async ({ days, refresh, filter }) => {
     const span = Math.min(14, Math.max(1, Math.round(days) || 7))
     const scanning = await scanFor(Boolean(refresh), WAIT_MS)
@@ -221,6 +275,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('budget.set', async (input) => {
     const b = cleanBudget(input)
     await orca.storage.set(BUDGET, b)
+    void check(true).catch(() => {})
     return b
   })
 
