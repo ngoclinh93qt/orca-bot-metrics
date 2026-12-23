@@ -3,6 +3,7 @@ import { CATS, type Step } from './attrib'
 import { botName, dayOf, total, type Run, type Session, type Tok } from './collect'
 import type { BudgetView } from './budget'
 import { limitGroups, WAKE_MS, type LimitGroup } from './limits'
+import { langOf, type Lang } from './locale'
 
 export type Totals = {
   total: number
@@ -299,7 +300,7 @@ const DUMPS = /^(sed|cat|head|tail|nl|less|bat|awk)$/
 const dur = (ms: number) => (ms >= 5_400_000 ? (ms / 3_600_000).toFixed(1) + ' h' : Math.round(ms / 60_000) + ' min')
 const M = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n)))
 
-function where(sessions: Session[], fromDay: string, toDay: string, filter: Filter): Where {
+function where(sessions: Session[], fromDay: string, toDay: string, filter: Filter, lang: Lang = 'en'): Where {
   const keys = new Map<string, [number, number]>()
   const bots = new Map<string, { sum: number; n: number }>()
   let calls = 0
@@ -422,24 +423,33 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
   }
   const startupByBot = [...bots].map(([key, v]) => ({ key, avg: Math.round(v.sum / v.n), sessions: v.n })).sort((a, b) => b.avg - a.avg)
   const startupAvg = n ? Math.round(startupSum / n) : 0
+  const zh = lang === 'zh'
   const ins: Insight[] = []
   const top = (id: string, p: 'b' | 's'): [string, number][] =>
     [...(who.get(id) ?? new Map()).entries()].filter(([k]) => k[0] === p).map(([k, v]): [string, number] => [k.slice(2), Math.round(v)]).sort((x, y) => y[1] - x[1]).slice(0, 4)
   const add = (i: Insight, whoId = i.id) => {
     if (i.save > total * 0.003) ins.push({ ...i, now: Math.round(i.now), save: Math.round(i.save), bots: top(whoId, 'b'), stations: top(whoId, 's') })
   }
-  const names = (id: string, p: 'b' | 's', k = 2) => top(id, p).slice(0, k).map((x) => x[0]).join(' and ')
+  const names = (id: string, p: 'b' | 's', k = 2) => top(id, p).slice(0, k).map((x) => x[0]).join(zh ? '、' : ' and ')
   const startup = get('Startup context')
   if (startup) {
     add({
       id: 'startup', cat: 'Startup context', now: startup, save: startup * 0.2, effort: 'medium',
-      title: 'Trim the start-up context',
-      detail: `Every call re-reads the first ${M(startupAvg)} tokens of its run (system prompt, tool list, rules, the task). It is ${p0(startup / total)} of all tokens. Cutting a fifth of it saves about this much.`,
-      steps: [
-        'Turn off MCP servers and skills a bot never uses in its runs.',
-        'Shorten rules files (AGENTS.md, CLAUDE.md, the soul): link to long sections instead of including them.',
-        'Keep the task prompt to what this run needs; leave history in files the bot can read on demand.'
-      ]
+      title: zh ? '精简启动上下文' : 'Trim the start-up context',
+      detail: zh
+        ? `每次调用都会重复读取一次该运行开头的 ${M(startupAvg)} 个 Token（系统提示、工具列表、规则、任务）。这占全部 Token 的 ${p0(startup / total)}。削减其中五分之一大约能省下这么多。`
+        : `Every call re-reads the first ${M(startupAvg)} tokens of its run (system prompt, tool list, rules, the task). It is ${p0(startup / total)} of all tokens. Cutting a fifth of it saves about this much.`,
+      steps: zh
+        ? [
+          '关闭 Bot 在运行中从不使用的 MCP 服务器和技能。',
+          '精简规则文件（AGENTS.md、CLAUDE.md、soul）：长段落改用链接，不要整段内联。',
+          '任务提示只保留本次运行需要的内容；历史信息放在 Bot 可按需读取的文件里。'
+        ]
+        : [
+          'Turn off MCP servers and skills a bot never uses in its runs.',
+          'Shorten rules files (AGENTS.md, CLAUDE.md, the soul): link to long sections instead of including them.',
+          'Keep the task prompt to what this run needs; leave history in files the bot can read on demand.'
+        ]
     })
   }
   // A bot whose start-up context is far above the others pays for it on every call.
@@ -450,49 +460,103 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
     const paid = (who.get('startup')?.get('b|' + b.key) ?? 0)
     add({
       id: 'startup-' + b.key, cat: 'Startup context', now: paid, save: paid * (1 - med / b.avg), effort: 'quick',
-      title: `Bring ${b.key}'s start-up down to the others'`,
-      detail: `${b.key} starts each run at ${M(b.avg)} tokens; the middle bot starts at ${M(med)}. Every call of its ${b.sessions} runs pays the difference.`,
-      steps: [`Compare ${b.key}'s tool list, MCP servers and soul with a lean bot's and remove what it does not use.`, 'Move long reference text out of the soul into a file it reads only when needed.']
+      title: zh ? `把 ${b.key} 的启动开销降到其他 Bot 的水平` : `Bring ${b.key}'s start-up down to the others'`,
+      detail: zh
+        ? `${b.key} 每次运行开头要加载 ${M(b.avg)} 个 Token；中位数 Bot 只有 ${M(med)}。它的 ${b.sessions} 次运行中每次调用都要多付这个差额。`
+        : `${b.key} starts each run at ${M(b.avg)} tokens; the middle bot starts at ${M(med)}. Every call of its ${b.sessions} runs pays the difference.`,
+      steps: zh
+        ? [`对比 ${b.key} 与其他精简 Bot 的工具列表、MCP 服务器和 soul，移除用不到的部分。`, '把 soul 里大段参考文本移到需要时才读取的文件中。']
+        : [`Compare ${b.key}'s tool list, MCP servers and soul with a lean bot's and remove what it does not use.`, 'Move long reference text out of the soul into a file it reads only when needed.']
     }, 'startup')
     const last = ins[ins.length - 1]
     if (last?.id === 'startup-' + b.key) ((last.bots = [[b.key, Math.round(paid)]]), (last.stations = []))
   }
   const lists = get('Harness lists', 'Tool list') + get('Harness lists', 'MCP instructions') + get('Harness lists', 'Skill list')
-  if (lists) add({ id: 'lists', cat: 'Harness lists', key: 'Tool list', now: lists, save: lists * 0.5, effort: 'quick', title: 'Load fewer tools mid-run',
-    detail: 'Tool, MCP and skill lists announced during a run stay in its context and are re-read by every later call.',
-    steps: ['Disable MCP servers and plugins the bots do not call (check the Tool list and MCP instructions rows in Where tokens go).', 'Prefer deferred tool loading so only the tools a run asks for are listed.'] })
+  if (lists) add({ id: 'lists', cat: 'Harness lists', key: 'Tool list', now: lists, save: lists * 0.5, effort: 'quick',
+    title: zh ? '运行中少加载工具' : 'Load fewer tools mid-run',
+    detail: zh
+      ? '运行中途声明的工具、MCP 和技能列表会一直留在上下文中，并被之后每次调用重复读取。'
+      : 'Tool, MCP and skill lists announced during a run stay in its context and are re-read by every later call.',
+    steps: zh
+      ? ['禁用 Bot 从不调用的 MCP 服务器和插件（查看「Token 去向」中的「工具列表」和「MCP 说明」行）。', '优先使用延迟工具加载，只列出运行实际请求的工具。']
+      : ['Disable MCP servers and plugins the bots do not call (check the Tool list and MCP instructions rows in Where tokens go).', 'Prefer deferred tool loading so only the tools a run asks for are listed.'] })
   const dumps = shellSum((k) => DUMPS.test(k))
-  if (dumps) add({ id: 'dumps', cat: 'Shell output', key: 'sed', now: dumps, save: dumps * 0.5, effort: 'quick', title: 'Print less of each file',
-    detail: `sed/cat/head/tail output is ${p0(dumps / total)} of all tokens: every later call re-reads it${names('dumps', 's') ? '. Most of it comes from ' + names('dumps', 's') : ''}.`,
-    steps: ['Find the line first (grep -n), then print a narrow range around it.', 'Add a line to the playbook or soul: never cat whole files; read only the section needed.', 'For logs, print the tail or the matching lines, not the whole file.'] })
+  if (dumps) add({ id: 'dumps', cat: 'Shell output', key: 'sed', now: dumps, save: dumps * 0.5, effort: 'quick',
+    title: zh ? '少打印文件内容' : 'Print less of each file',
+    detail: zh
+      ? `sed/cat/head/tail 的输出占全部 Token 的 ${p0(dumps / total)}：之后每次调用都会重复读取它${names('dumps', 's') ? '。大部分来自 ' + names('dumps', 's') : ''}。`
+      : `sed/cat/head/tail output is ${p0(dumps / total)} of all tokens: every later call re-reads it${names('dumps', 's') ? '. Most of it comes from ' + names('dumps', 's') : ''}.`,
+    steps: zh
+      ? ['先用 grep -n 找到行号，再只打印附近的窄范围。', '在 playbook 或 soul 中加一条：不要整文件 cat，只读需要的章节。', '日志只打印末尾或匹配的行，不要打印整个文件。']
+      : ['Find the line first (grep -n), then print a narrow range around it.', 'Add a line to the playbook or soul: never cat whole files; read only the section needed.', 'For logs, print the tail or the matching lines, not the whole file.'] })
   const gh = shellSum((k) => k.startsWith('gh'))
-  if (gh) add({ id: 'gh', cat: 'Shell output', key: 'gh pr', now: gh, save: gh * 0.4, effort: 'quick', title: 'Ask GitHub for less',
-    detail: `gh output (PR diffs, issue bodies, comment threads) is ${p0(gh / total)} of all tokens${names('gh', 's') ? ', mostly in ' + names('gh', 's') : ''}.`,
-    steps: ['Use --json with --jq to fetch only the fields a station needs.', 'Diff only the changed files that matter (gh pr diff --name-only first).', 'Wrap the common reads in a script that prints a short summary.'] })
+  if (gh) add({ id: 'gh', cat: 'Shell output', key: 'gh pr', now: gh, save: gh * 0.4, effort: 'quick',
+    title: zh ? '少向 GitHub 要数据' : 'Ask GitHub for less',
+    detail: zh
+      ? `gh 输出（PR diff、issue 正文、评论串）占全部 Token 的 ${p0(gh / total)}${names('gh', 's') ? '，主要来自 ' + names('gh', 's') : ''}。`
+      : `gh output (PR diffs, issue bodies, comment threads) is ${p0(gh / total)} of all tokens${names('gh', 's') ? ', mostly in ' + names('gh', 's') : ''}.`,
+    steps: zh
+      ? ['使用 --json 搭配 --jq，只取工位需要的字段。', '只 diff 有变化且相关的文件（先 gh pr diff --name-only）。', '把常用读取封装成脚本，输出简短摘要。']
+      : ['Use --json with --jq to fetch only the fields a station needs.', 'Diff only the changed files that matter (gh pr diff --name-only first).', 'Wrap the common reads in a script that prints a short summary.'] })
   const topFile = files.sort((a, b) => b.total - a.total)[0]
-  if (topFile && topFile.total > total * 0.005) add({ id: 'file', cat: 'File reads', key: topFile.key, now: topFile.total, save: topFile.total * 0.5, effort: 'medium', title: `Split ${topFile.key}`,
-    detail: `${topFile.key} is the most re-read file: ${M(topFile.fresh)} read, ${M(topFile.total)} paid${names('file:' + topFile.key, 's') ? ', mostly by ' + names('file:' + topFile.key, 's') : ''}.`,
-    steps: [`Split ${topFile.key} into one file per station, or add a short index at the top.`, 'Tell each station which section to read instead of the whole file.'] }, 'file:' + topFile.key)
+  if (topFile && topFile.total > total * 0.005) add({ id: 'file', cat: 'File reads', key: topFile.key, now: topFile.total, save: topFile.total * 0.5, effort: 'medium',
+    title: zh ? `拆分 ${topFile.key}` : `Split ${topFile.key}`,
+    detail: zh
+      ? `${topFile.key} 是被重复读取最多的文件：读取 ${M(topFile.fresh)}，累计付费 ${M(topFile.total)}${names('file:' + topFile.key, 's') ? '，主要来自 ' + names('file:' + topFile.key, 's') : ''}。`
+      : `${topFile.key} is the most re-read file: ${M(topFile.fresh)} read, ${M(topFile.total)} paid${names('file:' + topFile.key, 's') ? ', mostly by ' + names('file:' + topFile.key, 's') : ''}.`,
+    steps: zh
+      ? [`把 ${topFile.key} 按工位拆成多个文件，或在开头加一个简短索引。`, '告诉每个工位该读哪一节，而不是读完整个文件。']
+      : [`Split ${topFile.key} into one file per station, or add a short index at the top.`, 'Tell each station which section to read instead of the whole file.'] }, 'file:' + topFile.key)
   const thinking = get('Own earlier output', 'Thinking') + get('Output', 'Thinking')
-  if (thinking) add({ id: 'thinking', cat: 'Own earlier output', key: 'Thinking', now: thinking, save: thinking * 0.3, effort: 'quick', title: 'Lower the thinking effort',
-    detail: `Thinking is written once and re-read by later calls${names('thinking', 's') ? '; ' + names('thinking', 's') + ' think the most' : ''}.`,
-    steps: ['Set a lower effort for routine stations (scheduler, shipper, QA reruns).', 'Keep high effort for review, architecture and hard builds.'] })
-  if (longTail) add({ id: 'long', cat: '', now: longTail, save: longTail * 0.5, effort: 'bigger', title: 'Keep runs short',
-    detail: `${longRuns} runs went past 60 calls; those later calls carried ${M(longTail)} of piled-up context${names('long', 's') ? ', mostly in ' + names('long', 's') : ''}.`,
-    steps: ['One piece of work per run: end the run and start a fresh one for the next piece.', 'Hand long chats off to a new run with a short summary instead of continuing.', 'Set a call budget per station and stop at it.'] })
+  if (thinking) add({ id: 'thinking', cat: 'Own earlier output', key: 'Thinking', now: thinking, save: thinking * 0.3, effort: 'quick',
+    title: zh ? '降低思考强度' : 'Lower the thinking effort',
+    detail: zh
+      ? `思考内容只写一次，但会被之后每次调用重复读取${names('thinking', 's') ? '；' + names('thinking', 's') + ' 思考最多' : ''}。`
+      : `Thinking is written once and re-read by later calls${names('thinking', 's') ? '; ' + names('thinking', 's') + ' think the most' : ''}.`,
+    steps: zh
+      ? ['为常规工位（scheduler、shipper、QA 重跑）设置更低的思考强度。', '审查、架构和困难构建保留高强度。']
+      : ['Set a lower effort for routine stations (scheduler, shipper, QA reruns).', 'Keep high effort for review, architecture and hard builds.'] })
+  if (longTail) add({ id: 'long', cat: '', now: longTail, save: longTail * 0.5, effort: 'bigger',
+    title: zh ? '保持运行简短' : 'Keep runs short',
+    detail: zh
+      ? `${longRuns} 次运行超过 60 次调用；后面的调用带着 ${M(longTail)} 的累积上下文${names('long', 's') ? '，主要来自 ' + names('long', 's') : ''}。`
+      : `${longRuns} runs went past 60 calls; those later calls carried ${M(longTail)} of piled-up context${names('long', 's') ? ', mostly in ' + names('long', 's') : ''}.`,
+    steps: zh
+      ? ['一次运行只做一件事：做完就结束，下一件事开新运行。', '长对话用简短交接摘要交给新运行，不要继续延长。', '为每个工位设置调用预算，到上限就停止。']
+      : ['One piece of work per run: end the run and start a fresh one for the next piece.', 'Hand long chats off to a new run with a short summary instead of continuing.', 'Set a call budget per station and stop at it.'] })
   const compact = get('Compacted summary')
-  if (compact > total * 0.02) add({ id: 'compact', cat: 'Compacted summary', now: compact, save: compact * 0.5, effort: 'bigger', title: 'Avoid compactions',
-    detail: `${compactions} compactions; each summary is then re-read by every later call (${p0(compact / total)} of all tokens).`,
-    steps: ['A run that compacts is doing too much: split the work into separate runs.', 'Start a fresh run with a short hand-off note instead of continuing past the limit.'] })
-  if (noreplyTokens) add({ id: 'noreply', cat: 'Startup context', now: noreplyTokens, save: noreplyTokens * 0.9, effort: 'quick', title: 'Check for work before starting a model',
-    detail: `Runs that ended with NO_REPLY and changed nothing (no edits, commits, comments or stage changes) found no work but still loaded their whole start-up context${names('noreply', 's') ? '. Most are ' + names('noreply', 's') : ''}.`,
-    steps: ['Add a script precheck to those stations that exits before the model starts when there is nothing to do.', 'Run them less often, or only when their queue changes.'] })
-  if (lookTokens) add({ id: 'lookaround', cat: 'Startup context', now: lookTokens, save: lookTokens * 0.9, effort: 'quick', title: 'Turn down Look around',
-    detail: `${lookRuns} Look around runs (Orca's Suggestions sweep) found nothing to suggest but still loaded their whole start-up context${names('lookaround', 'b') ? '. Most are ' + names('lookaround', 'b') : ''}. A precheck cannot help here: it is a bot setting.`,
-    steps: ['In each bot\'s settings, turn Look around off, or run it less often.', 'Keep it on only for the bots whose suggestions you act on.'] })
-  if (coldSave) add({ id: 'cold', cat: '', now: coldTokens, save: coldSave, effort: 'medium', title: 'Start a fresh run after a long pause',
-    detail: `${coldCalls} calls in ${coldRuns} runs came back after a pause longer than the prompt cache lives (the middle one ${dur(median(coldGaps) ?? 0)}) and wrote ${M(coldTokens)} of context they already had to the cache again${names('cold', 's') ? ', mostly in ' + names('cold', 's') : ''}. On Claude a cache write is billed at 12 or more times a cache read.`,
-    steps: ['When a run would wait longer than 5 minutes (an hour on the long cache), end it with a short hand-off note and let a fresh run pick up the work.', 'Do not keep a run open through a long build, a model limit or a wait on QA: hand off, and let the next run start from the note.', 'If a station has to wait, keep each wait under the cache lifetime, or use the 1-hour cache for it.'] })
+  if (compact > total * 0.02) add({ id: 'compact', cat: 'Compacted summary', now: compact, save: compact * 0.5, effort: 'bigger',
+    title: zh ? '避免上下文压缩' : 'Avoid compactions',
+    detail: zh
+      ? `发生了 ${compactions} 次压缩；每次生成的摘要都会被之后所有调用重复读取（占全部 Token 的 ${p0(compact / total)}）。`
+      : `${compactions} compactions; each summary is then re-read by every later call (${p0(compact / total)} of all tokens).`,
+    steps: zh
+      ? ['发生压缩说明这次运行做的事太多：把工作拆到多次运行。', '用简短交接说明开启新运行，不要越过上限继续。']
+      : ['A run that compacts is doing too much: split the work into separate runs.', 'Start a fresh run with a short hand-off note instead of continuing past the limit.'] })
+  if (noreplyTokens) add({ id: 'noreply', cat: 'Startup context', now: noreplyTokens, save: noreplyTokens * 0.9, effort: 'quick',
+    title: zh ? '启动模型前先检查有没有活' : 'Check for work before starting a model',
+    detail: zh
+      ? `以 NO_REPLY 结束且没有任何改动（没有编辑、提交、评论或阶段变更）的运行没有找到工作，却仍然加载了全部启动上下文${names('noreply', 's') ? '。大部分来自 ' + names('noreply', 's') : ''}。`
+      : `Runs that ended with NO_REPLY and changed nothing (no edits, commits, comments or stage changes) found no work but still loaded their whole start-up context${names('noreply', 's') ? '. Most are ' + names('noreply', 's') : ''}.`,
+    steps: zh
+      ? ['为这些工位加脚本预检：没事可做时在模型启动前就退出。', '降低运行频率，或只在队列变化时运行。']
+      : ['Add a script precheck to those stations that exits before the model starts when there is nothing to do.', 'Run them less often, or only when their queue changes.'] })
+  if (lookTokens) add({ id: 'lookaround', cat: 'Startup context', now: lookTokens, save: lookTokens * 0.9, effort: 'quick',
+    title: zh ? '调低 Look around 频率' : 'Turn down Look around',
+    detail: zh
+      ? `${lookRuns} 次 Look around 运行（Orca 的 Suggestions 扫描）没找到任何建议，却仍加载了全部启动上下文${names('lookaround', 'b') ? '。大部分来自 ' + names('lookaround', 'b') : ''}。这里预检帮不上忙：它是 Bot 设置。`
+      : `${lookRuns} Look around runs (Orca's Suggestions sweep) found nothing to suggest but still loaded their whole start-up context${names('lookaround', 'b') ? '. Most are ' + names('lookaround', 'b') : ''}. A precheck cannot help here: it is a bot setting.`,
+    steps: zh
+      ? ['在每个 Bot 的设置中关闭 Look around，或降低运行频率。', '只为那些你会采纳其建议的 Bot 保留。']
+      : ['In each bot\'s settings, turn Look around off, or run it less often.', 'Keep it on only for the bots whose suggestions you act on.'] })
+  if (coldSave) add({ id: 'cold', cat: '', now: coldTokens, save: coldSave, effort: 'medium',
+    title: zh ? '长时间暂停后开启新运行' : 'Start a fresh run after a long pause',
+    detail: zh
+      ? `${coldRuns} 次运行中的 ${coldCalls} 次调用在超过提示缓存寿命的暂停后返回（中位暂停 ${dur(median(coldGaps) ?? 0)}），并把 ${M(coldTokens)} 原本已在上下文中的内容重新写入缓存${names('cold', 's') ? '，主要来自 ' + names('cold', 's') : ''}。在 Claude 上，缓存写入的费用是缓存读取的 12 倍以上。`
+      : `${coldCalls} calls in ${coldRuns} runs came back after a pause longer than the prompt cache lives (the middle one ${dur(median(coldGaps) ?? 0)}) and wrote ${M(coldTokens)} of context they already had to the cache again${names('cold', 's') ? ', mostly in ' + names('cold', 's') : ''}. On Claude a cache write is billed at 12 or more times a cache read.`,
+    steps: zh
+      ? ['如果一次运行需要等待超过 5 分钟（长缓存为 1 小时），用简短交接说明结束它，让新运行接手。', '不要让运行跨过长时间构建、模型限额或等待 QA：交接出去，让下一次运行从说明开始。', '如果工位必须等待，让每次等待短于缓存寿命，或使用 1 小时缓存。']
+      : ['When a run would wait longer than 5 minutes (an hour on the long cache), end it with a short hand-off note and let a fresh run pick up the work.', 'Do not keep a run open through a long build, a model limit or a wait on QA: hand off, and let the next run start from the note.', 'If a station has to wait, keep each wait under the cache lifetime, or use the 1-hour cache for it.'] })
   return {
     total, calls, sessions: n, startupAvg, rereadShare: total ? 1 - fresh / total : 0, compactions,
     cold: { calls: coldCalls, runs: coldRuns, tokens: coldTokens, gapMedianMs: Math.round(median(coldGaps) ?? 0) },
@@ -500,7 +564,7 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
   }
 }
 /** A saving idea when runs stopped at a limit and woke up at its reset. */
-function limitIdea(groups: LimitGroup[], total: number): Insight | null {
+function limitIdea(groups: LimitGroup[], total: number, lang: Lang = 'en'): Insight | null {
   let after = 0
   let woke = 0
   let resumed = 0
@@ -517,15 +581,25 @@ function limitIdea(groups: LimitGroup[], total: number): Insight | null {
   }
   const save = after * 0.9
   if (!after || save <= total * 0.003) return null
+  const zh = lang === 'zh'
   const top = (m: Map<string, number>) => [...m].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]): [string, number] => [k, Math.round(v)])
   return {
-    id: 'limit', cat: '', now: Math.round(after + woke), save: Math.round(save), effort: 'medium', title: 'Do not resume runs at a limit reset',
-    detail: `${runs} runs stopped at a limit (${groups.length} hits); ${resumed} of them went on after the reset and spent ${M(after)}, mostly re-reading work that had gone stale. New runs that started in the ${WAKE_MS / 60_000} minutes after a reset spent ${M(woke)} more.`,
-    steps: [
-      'Check the account limit before a station starts a model, and skip the slot while it is out (Bot Factory: claude-limited.sh, skip-limited).',
-      'Let a run that stopped at a limit end; after the reset, start a fresh run that reads the current state instead of resuming the old one.',
-      'Stagger stations after a reset instead of starting them all in the same minutes.'
-    ],
+    id: 'limit', cat: '', now: Math.round(after + woke), save: Math.round(save), effort: 'medium',
+    title: zh ? '不要在限额重置时恢复运行' : 'Do not resume runs at a limit reset',
+    detail: zh
+      ? `${runs} 次运行因达到限额而停止（共 ${groups.length} 次命中）；其中 ${resumed} 次在重置后继续，花掉了 ${M(after)}，大部分用于重复读取已经过期的内容。在重置后 ${WAKE_MS / 60_000} 分钟内新启动的运行又花掉了 ${M(woke)}。`
+      : `${runs} runs stopped at a limit (${groups.length} hits); ${resumed} of them went on after the reset and spent ${M(after)}, mostly re-reading work that had gone stale. New runs that started in the ${WAKE_MS / 60_000} minutes after a reset spent ${M(woke)} more.`,
+    steps: zh
+      ? [
+        '在工位启动模型前检查账号限额，限额耗尽期间跳过该时段（Bot Factory：claude-limited.sh、skip-limited）。',
+        '让因限额停止的运行直接结束；重置后启动新运行读取当前状态，而不是恢复旧运行。',
+        '重置后错开各工位的启动时间，不要在同一分钟全部启动。'
+      ]
+      : [
+        'Check the account limit before a station starts a model, and skip the slot while it is out (Bot Factory: claude-limited.sh, skip-limited).',
+        'Let a run that stopped at a limit end; after the reset, start a fresh run that reads the current state instead of resuming the old one.',
+        'Stagger stations after a reset instead of starting them all in the same minutes.'
+      ],
     bots: top(bots), stations: top(stations)
   }
 }
@@ -586,6 +660,8 @@ export type BuildInput = {
   scan: Summary['scan']
   scanning: boolean
   filter?: Filter
+  /** Display language of the text the panel shows (default English). */
+  locale?: string
 }
 
 export function build(input: BuildInput): Summary {
@@ -670,9 +746,10 @@ export function build(input: BuildInput): Summary {
   }
 
   const filter = input.filter ?? {}
-  const w = where(sessions, fromDay, toDay, filter)
+  const lang = langOf(input.locale)
+  const w = where(sessions, fromDay, toDay, filter, lang)
   const limits = limitGroups(sessions.filter((s) => matches(s, filter) && !s.sub), fromMs, (s) => [botName(s.bot), kindLabel(s.kind)])
-  const limit = limitIdea(limits, w.total)
+  const limit = limitIdea(limits, w.total, lang)
   if (limit) w.insights = [...w.insights, limit].sort((a, b) => b.save - a.save)
 
   return {

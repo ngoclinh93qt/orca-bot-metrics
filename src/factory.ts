@@ -5,6 +5,7 @@
 import { execFile } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import type { Lang } from './locale'
 
 export const FOCUS_FILE = 'team-focus.json'
 export const FACTORY_REPO = 'ngoclinh93qt/orca-bot-factory'
@@ -46,16 +47,17 @@ export async function leaveFocus(repo: string, bot: string | null, now = Date.no
 type Listed = { pluginKey?: string; status?: string; panels?: { id?: string }[] }
 
 /** Shows Bot Factory's Team view, or its main panel when the installed copy is older than the Team view. */
-export async function openFactory(cli = orcaCli()): Promise<{ opened: boolean; detail: string }> {
+export async function openFactory(cli = orcaCli(), lang: Lang = 'en'): Promise<{ opened: boolean; detail: string }> {
+  const zh = lang === 'zh'
   const list = await run(cli, ['plugin', 'list', '--json'])
   let plugins: Listed[] = []
   try {
     const j = JSON.parse(list.out)
     plugins = (j.result?.plugins ?? j.plugins ?? []).filter((p: Listed) => typeof p.pluginKey === 'string' && /(^|\.)bot-factory$/.test(p.pluginKey))
   } catch {
-    return { opened: false, detail: 'Orca did not answer. Keep Orca open and try again.' }
+    return { opened: false, detail: zh ? 'Orca 没有响应。请保持 Orca 打开后重试。' : 'Orca did not answer. Keep Orca open and try again.' }
   }
-  if (!plugins.length) return { opened: false, detail: `Bot Factory is not installed. Install it with: orca plugin install ${FACTORY_REPO}` }
+  if (!plugins.length) return { opened: false, detail: zh ? `未安装 Bot Factory。请使用以下命令安装：orca plugin install ${FACTORY_REPO}` : `Bot Factory is not installed. Install it with: orca plugin install ${FACTORY_REPO}` }
   const pick = (panel: string) => {
     const has = plugins.filter((p) => (p.panels ?? []).some((x) => x.id === panel))
     return (has.find((p) => p.status === 'enabled') ?? has[0])?.pluginKey ?? ''
@@ -64,6 +66,6 @@ export async function openFactory(cli = orcaCli()): Promise<{ opened: boolean; d
   const key = team || pick('bot-factory') || plugins[0].pluginKey!
   const panel = team ? 'team' : 'bot-factory'
   const r = await run(cli, ['plugin', 'open', key, '--panel', panel, '--json'])
-  if (r.code) return { opened: false, detail: r.out.slice(0, 300) || 'Orca could not show Bot Factory.' }
-  return { opened: true, detail: team ? '' : 'This Bot Factory has no Team view yet. Update it to see the team by stage.' }
+  if (r.code) return { opened: false, detail: r.out.slice(0, 300) || (zh ? 'Orca 无法显示 Bot Factory。' : 'Orca could not show Bot Factory.') }
+  return { opened: true, detail: team ? '' : (zh ? '这个版本的 Bot Factory 还没有 Team 视图。请更新后再按阶段查看团队。' : 'This Bot Factory has no Team view yet. Update it to see the team by stage.') }
 }

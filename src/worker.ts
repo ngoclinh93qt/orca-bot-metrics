@@ -14,6 +14,7 @@ import { budgetOf, budgetText, cleanBudget, overBudget, shortTokens, type Budget
 import { buildCanvas } from './canvas'
 import { readChanges } from './changes'
 import { leaveFocus, openFactory } from './factory'
+import { langOf } from './locale'
 import { dayOf, readRuns, scan, STATE_DIR, writeState, type Progress, type Run, type Session } from './collect'
 import { build, sessionDetail, summaryFile, type Filter, type Marker, type Summary } from './summary'
 
@@ -162,7 +163,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   setTimeout(watch, FIRST_CHECK_MS).unref()
   setInterval(watch, CHECK_MS).unref()
 
-  orca.panels.handle('metrics.get', async ({ days, refresh, filter }) => {
+  orca.panels.handle('metrics.get', async ({ days, refresh, filter, locale }) => {
     const span = Math.min(14, Math.max(1, Math.round(days) || 7))
     const scanning = await scanFor(Boolean(refresh), WAIT_MS)
     const p = progress
@@ -170,7 +171,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const f = cleanFilter(filter)
     const now = Date.now()
     const notes = [...(await markers(orca)), ...changeNotes(f.project, now)].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
-    const out = build({ sessions, runs: runLogs(), days: span, now, markers: notes, scan: stats, scanning, filter: f })
+    const out = build({ sessions, runs: runLogs(), days: span, now, markers: notes, scan: stats, scanning, filter: f, locale })
     out.budget = budgetOf(sessions, cleanBudget(await orca.storage.get(BUDGET)), now)
     return out
   })
@@ -182,11 +183,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
 
   // Shows Bot Factory's Team view, on the given bot when there is one.
-  orca.panels.handle('factory.open', async ({ project, bot }) => {
+  orca.panels.handle('factory.open', async ({ project, bot, locale }) => {
     const repo = typeof project === 'string' ? projectPaths().get(project) : undefined
     const who = typeof bot === 'string' && bot ? bot.slice(0, 80) : null
     const focused = repo ? await leaveFocus(repo, who) : false
-    const r = await openFactory()
+    const r = await openFactory(undefined, langOf(locale))
     return { ...r, focused }
   })
 
@@ -232,20 +233,20 @@ export default function activate(orca: OrcaWorkerApi): void {
     return a ? previewOf(repo, a) : { kind: 'none' as const }
   })
 
-  orca.panels.handle('artifacts.delete', async ({ project, ids }) => {
+  orca.panels.handle('artifacts.delete', async ({ project, ids, locale }) => {
     await ensureScan(false)
     const { repo } = artifactProject(project)
-    if (!repo) throw new Error('That project is not known yet; refresh and try again.')
+    if (!repo) throw new Error(langOf(locale) === 'zh' ? '尚未识别该项目；请刷新后重试。' : 'That project is not known yet; refresh and try again.')
     if (!Array.isArray(ids)) return { deleted: 0, bytes: 0, failed: [] }
     return deleteArtifacts(repo, ids.filter((x): x is string => typeof x === 'string').slice(0, 1000))
   })
 
   // Show in Finder / Open: only a file inside the store, or an http(s) link.
-  orca.panels.handle('artifacts.reveal', async ({ project, id }) => {
+  orca.panels.handle('artifacts.reveal', async ({ project, id, locale }) => {
     await ensureScan(false)
     const { repo } = artifactProject(project)
     const a = repo ? readArtifacts(repo).find((x) => x.id === id) : undefined
-    if (!repo) throw new Error('That project is not known yet; refresh and try again.')
+    if (!repo) throw new Error(langOf(locale) === 'zh' ? '尚未识别该项目；请刷新后重试。' : 'That project is not known yet; refresh and try again.')
     const f = a && !a.missing ? fileOf(repo, a) : null
     execFile('/usr/bin/open', ['-R', f ?? storeDir(repo)], () => {})
     return { ok: true as const }

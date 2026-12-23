@@ -394,6 +394,549 @@
 <script>
 (() => {
   'use strict'
+  // Display language: Orca's UI locale (zh, zh-CN, zh-TW …), then the browser's language, else English.
+  // Orca sends its locale with the `hello` message after the frame says it is ready; before that
+  // `window.orca.locale` falls back to navigator.language. The shell emits `theme` right after setting
+  // the locale, so the theme listener re-reads it and reloads the worker's localized text.
+  const readLocale = () => {
+    const pick = (...xs) => { for (const x of xs) if (typeof x === 'string' && x.trim()) return x.trim(); return 'en' }
+    const o = typeof window !== 'undefined' ? window.orca : null
+    const nav = typeof navigator !== 'undefined' ? navigator.language : ''
+    return pick(o && o.locale, nav)
+  }
+  let LOCALE = readLocale()
+  let LANG = /^zh/i.test(LOCALE) ? 'zh' : 'en'
+  const I18N = {
+    en: {
+      'view.usage': 'Usage', 'view.optimize': 'Optimize', 'view.where': 'Where tokens go', 'view.canvas': 'Canvas',
+      'view.board': 'Milestones', 'view.files': 'Artifacts', 'view.runs': 'Runs', 'view.prs': 'PRs', 'view.notes': 'Notes',
+      'day.0': 'Sunday', 'day.1': 'Monday', 'day.2': 'Tuesday', 'day.3': 'Wednesday', 'day.4': 'Thursday', 'day.5': 'Friday', 'day.6': 'Saturday',
+      'time.now': 'now', 'time.justNow': 'just now', 'time.yesterday': 'yesterday',
+      'time.bareMin': '{n}m', 'time.bareHour': '{n}h', 'time.bareDay': '{n}d',
+      'time.agoMin': '{n} min ago', 'time.agoHour': '{n} h ago', 'time.agoDay': '{n} d ago',
+      'time.hours': '{n} h', 'time.minutes': '{n} min', 'time.daysShort': '{n} d',
+      'delta.prev': 'vs previous',
+      'shell.chip.station': 'Station', 'shell.chip.bot': 'Bot', 'shell.chip.project': 'Project', 'shell.clear': 'Clear',
+      'period.6h': '6H', 'period.24h': '24H', 'period.3d': '3D', 'period.7d': '7D',
+      'period.1d': '24 Hours', 'period.7days': '7 Days', 'period.14days': '14 Days',
+      'shell.refresh.tip': 'Read the transcripts again (⇧R)',
+      'shell.local': '● LOCAL',
+      'shell.scanning': 'Scanning… {part}', 'shell.scan.part': '{done} of {total} transcripts', 'shell.scan.listing': 'listing transcripts',
+      'shell.scan.stats': '{range} · {n} transcripts · {sec}s', 'shell.tokensOnly': 'tokens only · nothing leaves this machine',
+      'hint.period': 'period', 'hint.usage': 'usage', 'hint.optimize': 'optimize', 'hint.where': 'where', 'hint.canvas': 'canvas',
+      'hint.milestones': 'milestones', 'hint.artifacts': 'artifacts', 'hint.runs': 'runs', 'hint.prs': 'PRs', 'hint.refresh': 'refresh',
+      'body.retry': 'Try again', 'body.loading': "Reading the bots' transcripts… the first scan takes a few seconds.",
+      'body.noRuns': 'No runs', 'body.noRuns.title': 'No bot runs found',
+      'body.noRuns.body': 'Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex and omp sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.',
+      'err.notInOrca': 'Not running inside Orca.', 'err.couldNotRead': 'Could not read the numbers.',
+      'err.runGone': 'That run is no longer in the scanned span.',
+      'cat.Startup context': 'Startup context', 'cat.Shell output': 'Shell output', 'cat.Harness lists': 'Harness lists',
+      'cat.Own earlier output': 'Own earlier output', 'cat.Prompts': 'Prompts', 'cat.File reads': 'File reads',
+      'cat.Compacted summary': 'Compacted summary', 'cat.Output': 'Output', 'cat.Search': 'Search', 'cat.Edits': 'Edits',
+      'cat.Subagents': 'Subagents', 'cat.Skills': 'Skills', 'cat.Web': 'Web', 'cat.Tool loading': 'Tool loading',
+      'cat.MCP tools': 'MCP tools', 'cat.Other tools': 'Other tools', 'cat.Unexplained growth': 'Unexplained growth',
+      'about.Startup context': 'System prompt, tool list, rules and the task: re-read by every call of the run.',
+      'about.Shell output': 'What commands printed. It stays in the context, so every later call pays for it again.',
+      'about.Harness lists': 'Tool, MCP, skill and agent lists announced during the run.',
+      'about.Own earlier output': "The model's own tool calls, thinking and replies, re-read by the calls after them.",
+      'about.Prompts': 'Messages sent to the bot during the run.',
+      'about.File reads': 'Files read with the Read tool.',
+      'about.Compacted summary': 'The summary that replaces the context after a compaction.',
+      'about.Output': 'Tokens the model wrote.',
+      'stage.Plan': 'Plan', 'stage.Ready': 'Ready', 'stage.Build': 'Build', 'stage.Review': 'Review', 'stage.QA': 'QA',
+      'stage.Ship': 'Ship', 'stage.Done': 'Done', 'stage.Human': 'Human', 'stage.Chat': 'Chat', 'stage.Ops': 'Ops',
+      'key.Tool list': 'Tool list', 'key.MCP instructions': 'MCP instructions', 'key.Skill list': 'Skill list', 'key.Agent list': 'Agent list',
+      'key.Rules files': 'Rules files', 'key.Hook context': 'Hook context', 'key.Workspace state': 'Workspace state',
+      'key.Developer notes': 'Developer notes', 'key.Reminders': 'Reminders', 'key.Notices': 'Notices',
+      'key.Tool calls': 'Tool calls', 'key.Thinking': 'Thinking', 'key.Replies': 'Replies', 'key.script': 'script', 'key.context': 'context', 'key.summary': 'summary',
+      'kind.Build (Opus)': 'Build (Opus)', 'kind.Build (Sonnet)': 'Build (Sonnet)', 'kind.Build': 'Build', 'kind.Review': 'Review',
+      'kind.QA': 'QA', 'kind.Ship': 'Ship', 'kind.Improver': 'Improver', 'kind.Medic': 'Medic', 'kind.Marketing': 'Marketing',
+      'kind.Architect': 'Architect', 'kind.Navigator': 'Navigator', 'kind.Security': 'Security', 'kind.Nhịp alarm': 'Nhịp alarm',
+      'kind.Chat / handoff': 'Chat / handoff', 'kind.Look around': 'Look around', 'kind.Chat': 'Chat',
+      'kind.builder': 'builder', 'kind.builder-opus': 'builder-opus', 'kind.builder-sonnet': 'builder-sonnet', 'kind.reviewer': 'reviewer',
+      'kind.qa': 'qa', 'kind.qa-mouse': 'qa-mouse', 'kind.shipper': 'shipper', 'kind.navigator': 'navigator', 'kind.architect': 'architect',
+      'kind.designer': 'designer', 'kind.improver': 'improver', 'kind.medic': 'medic', 'kind.marketing': 'marketing', 'kind.security': 'security',
+      'kind.jared': 'jared', 'kind.nhip': 'nhip', 'kind.chat': 'chat', 'kind.lookaround': 'lookaround',
+      'board.stage.needs-human': 'needs-human', 'board.stage.review': 'review', 'board.stage.building': 'building', 'board.stage.build': 'build',
+      'board.stage.qa': 'qa', 'board.stage.ready': 'ready', 'board.stage.design': 'design', 'board.stage.idea': 'idea', 'board.stage.done': 'done',
+      'board.stage.ship': 'ship', 'board.stage.shipping': 'shipping', 'board.stage.plan': 'plan', 'board.stage.triage': 'triage',
+      'milestone.none': '(no milestone)',
+      'usage.lede.today': 'Today the bots used <b>{tokens}</b> tokens. <b>{reread}</b> of it was re-reading context they already had; new output was <b>{out}</b>.',
+      'usage.lede.span': 'In {days} days the bots used <b>{tokens}</b> tokens. <b>{reread}</b> of it was re-reading context they already had; new output was <b>{out}</b>.',
+      'usage.kpi.tokens': 'Tokens', 'usage.kpi.calls': 'Calls', 'usage.kpi.reread': 'Re-read', 'usage.kpi.startup': 'Start-up', 'usage.kpi.nowork': 'No work',
+      'usage.calls.sub': 'in {runs} runs · {per}/run', 'usage.reread.sub': 'first read {n}',
+      'usage.startup.sub': 'context per run, every call', 'usage.nowork.sub': '{n} runs ended NO_REPLY',
+      'common.change': 'change', 'budget.weekRange': '{from} to {to}',
+      'timeline.title': 'Usage · timeline', 'timeline.hourly': 'hourly', 'timeline.buckets': '{h}h buckets',
+      'limits.title': 'Limit hits', 'limits.legend': 'red: hit · green: reset · new runs = started within 15 min of the reset',
+      'usage.allCats': 'All categories and what to change →', 'usage.topBots': 'Top bots', 'usage.topModels': 'Top models',
+      'usage.topRuns': 'Top runs', 'usage.clickReplay': 'click to replay', 'usage.biggestSavings': 'Biggest savings',
+      'usage.allIdeas': 'Every idea with what to do →',
+      'budget.bar.tip': 'spent {spent} · forecast {forecast} · budget {budget}',
+      'budget.spent': 'Spent <b>{spent}</b> of {total} with {gone} of the week gone. ',
+      'budget.early': 'It is too early in the week for a forecast.',
+      'budget.pace': 'At this pace the week ends at <b style="color:{color}">{forecast}</b>{tail}',
+      'budget.tail.over': ', {n} over the budget.', 'budget.tail.under': ', under the budget.',
+      'budget.legend.spent': 'spent', 'budget.legend.forecast': 'forecast, straight line', 'budget.legend.budget': 'budget',
+      'budget.col.station': 'Station', 'budget.col.spent': 'Spent', 'budget.col.forecast': 'Forecast', 'budget.col.budget': 'Budget',
+      'budget.noIdea': 'The week is heading {n} over the budget, and no saving idea is large enough to show.',
+      'budget.heading': 'The week is heading <b>{n}</b> over the budget. ',
+      'budget.fix.enough': 'Doing these {n} for the {days} days left would bring it back under:',
+      'budget.fix.notEnough': 'Even all of these for the {days} days left save about {got}; the rest needs fewer runs:',
+      'budget.fix.one': 'one',
+      'budget.idea.col': 'Idea', 'budget.idea.save': 'Saves this week ≈',
+      'budget.form.total': 'Tokens a week', 'budget.form.total.ph': 'e.g. 500M, or empty for none',
+      'budget.form.day': 'Week starts', 'budget.form.st': 'Per station', 'budget.form.st.ph': 'optional, e.g. Review=150M, QA=80M',
+      'common.save': 'Save', 'budget.turnOff': 'Turn off',
+      'budget.about': "Set how many tokens the bots may spend in a week. Usage then shows this week's spend and a straight-line forecast, and this view says which ideas bring the forecast back under it. Pick the day your account's weekly limit resets. Kept in this plugin's storage on this machine.",
+      'budget.title': 'Weekly budget', 'budget.right.on': 'this week', 'budget.right.off': 'off',
+      'budget.err.badStation': 'Not understood: "{part}". Write Station=150M.',
+      'budget.err.badNumber': 'Write the budget as a number of tokens, like 500M or 1.5B.',
+      'budget.saved.off': 'Budget off.', 'budget.saved.ok': 'Saved.',
+      'limit.5h': '5-hour limit', 'limit.week': 'Weekly limit', 'limit.model': 'Model limit', 'limit.limit': 'Limit',
+      'runs.one': '{n} run', 'runs.other': '{n} runs',
+      'limits.col.hit': 'Hit', 'limits.col.limit': 'Limit', 'limits.col.stopped': 'Stopped (spent before)', 'limits.col.reset': 'Reset',
+      'limits.col.resumed': 'Resumed after it', 'limits.col.new': 'New runs',
+      'limits.noReset.tip': 'No reset time recorded: the first resumed call',
+      'timeline.hit.tip': '{dt}\n{tokens} tokens · {calls} calls',
+      'timeline.factory': 'Factory change', 'timeline.note': 'Note',
+      'timeline.limitHit.tip': '{limit} hit {dt}\n{n} runs stopped',
+      'timeline.limitReset.tip': '{limit} reset {dt}\n{resumed} resumed ({after}) · {woke} new runs ({wokeTokens})',
+      'timeline.stat.peak': 'Peak', 'timeline.stat.calls': 'Calls', 'timeline.stat.lastHour': 'Last hour', 'timeline.stat.lastBucket': 'Last bucket',
+      'timeline.stat.seen': 'Seen', 'timeline.stat.live': 'Live now', 'timeline.stat.running': '{n} running', 'timeline.stat.idle': 'idle',
+      'timeline.stat.perCall': 'Per call',
+      'where.col.kind': 'Kind', 'where.col.top': 'Top items', 'where.col.used': 'Used', 'where.col.tokens': 'Tokens',
+      'where.col.share': 'Share', 'where.col.paid': 'Paid ×', 'where.firstRead': 'first read {n}',
+      'where.small.hide': 'Hide {n} small categories ({tokens})', 'where.small.show': 'Show {n} small categories ({tokens})',
+      'bots.col.bot': 'Bot', 'bots.col.tokens': 'Tokens', 'bots.col.avg': 'Avg/run', 'bots.col.runs': 'Runs', 'bots.col.startup': 'Start-up',
+      'bots.tip': '{bot}: {noreply} of {sessions} runs found no work ({tokens})\nclick to see only this bot',
+      'models.col.model': 'Model', 'models.col.tokens': 'Tokens', 'models.col.output': 'Output', 'models.col.calls': 'Calls',
+      'runs.col.started': 'Started', 'runs.col.botStation': 'Bot · station', 'runs.col.where': 'Where it went', 'runs.col.runs': 'Runs', 'runs.col.calls': 'Calls',
+      'runs.col.tokens': 'Tokens', 'runs.noWork': 'no work',
+      'savings.col.change': 'Change', 'savings.col.now': 'Now', 'savings.col.save': 'Save ≈',
+      'eff.quick': 'Quick fix', 'eff.medium': 'Some work', 'eff.bigger': 'Bigger change',
+      'opt.empty.title': 'Nothing big to cut', 'opt.empty.body': 'No saving idea is worth more than 0.3% of the tokens in this span.',
+      'span.today': 'today', 'span.days': 'in {days} days',
+      'opt.kpi.save': 'Could save', 'opt.kpi.save.sub': '≈ {pct} of {total} {span}',
+      'opt.kpi.quick': 'Quick fixes', 'opt.kpi.quick.sub': '{n} ideas, mostly settings and prompts',
+      'opt.kpi.biggest': 'Biggest idea', 'opt.kpi.ideas': 'Ideas', 'opt.kpi.ideas.sub': 'ranked by tokens saved',
+      'opt.gauge.tip': '{title}\nsaves ≈ {n}',
+      'opt.panel.title': 'Where the savings are',
+      'opt.panel.body': 'Doing all of these would cut roughly <b>{cap}</b> tokens {span}. Start with the quick fixes: they are settings, prompts and small scripts.',
+      'opt.legend.bar': 'bar = all tokens {span}', 'opt.panel.right': 'rough estimates · ideas overlap',
+      'opt.who.tip': '{bot} pays {n} of this\nclick to see only {bot}', 'opt.station.tip': 'station {k}: {n}',
+      'opt.save.sub': 'of {now} now · {pct}', 'opt.seeTokens': 'See the tokens →',
+      'did.title': 'Did it work?', 'did.factory': 'factory', 'did.tooEarly': 'too early', 'did.notEnough': 'not enough days',
+      'did.col.day': 'Day', 'did.col.change': 'Change', 'did.col.before': 'Before', 'did.col.after': 'After', 'did.col.perRun': 'Per run',
+      'did.empty': 'When you make one of these changes, add a line in {notes}. This table then compares tokens per run in the 3 days before and after it.',
+      'did.empty.notesLink': 'Notes', 'did.right': 'tokens per run, 3 days before vs. 3 days from the change',
+      'where.makeup': 'Context make-up', 'where.byCat': 'By category',
+      'where.byCat.right': 'click a row to see what it holds · Paid × = total ÷ first read',
+      'where.makeup.right': '{tokens} tokens · {calls} calls',
+      'where.cold.title': 'Cold resumes',
+      'where.cold.body': '<b>{calls}</b> calls in {runs} runs came back after a pause longer than the prompt cache lives (the middle one {gap}) and wrote <b>{tokens}</b> of context they already had to the cache again, {share} of all tokens.',
+      'where.cold.note': 'These tokens are already counted in the categories above; a pause only changes how they are billed: as cache writes instead of cheap cache reads. Replay marks these calls in blue. {link}',
+      'where.cold.link': 'See the runs →',
+      'where.cold.right': 'a pause past the cache lifetime, then most of the context written again',
+      'where.change': 'What to change', 'where.change.right': 'rough estimates, to rank where to look',
+      'where.startup.title': 'Start-up context by bot', 'where.startup.col.bot': 'Bot', 'where.startup.col.runs': 'Runs', 'where.startup.col.avg': 'Avg',
+      'where.files.title': 'Most re-read files', 'where.files.col.file': 'File', 'where.files.col.read': 'Read', 'where.files.col.paid': 'Paid',
+      'runs.empty': 'No runs in this span', 'runs.top': 'Most expensive runs', 'runs.top.right': 'click one to replay it call by call',
+      'runs.byStation': 'Cost by station', 'runs.col.station': 'Station', 'runs.col.avg': 'Avg/run',
+      'replay.back': '← All runs', 'replay.run': 'Run', 'replay.cost': 'Run cost', 'replay.paid': 'Paid so far', 'replay.ctx': 'Context now',
+      'replay.cost.sub': '{calls} calls · {per}/call', 'replay.paid.sub': 'call {i} of {n}', 'replay.ctx.sub': 'start-up {s} · max {m}',
+      'replay.panel.title': 'Replay · context per call',
+      'replay.panel.body': 'Each bar is one model call; its height is the context it re-read{compactions}.{cold} Hover to inspect.',
+      'replay.panel.compactions': '; dashed lines are compactions',
+      'replay.panel.cold': ' Blue lines are cold resumes, calls after a long pause that wrote their context to the cache again.',
+      'replay.panel.coldShort': '; blue lines are cold resumes, calls after a long pause that wrote their context to the cache again',
+      'replay.first': 'First {n} of {calls} calls.',
+      'replay.right': '{dt} · {n} compactions', 'replay.right.coldOne': ' · {n} cold resume', 'replay.right.coldOther': ' · {n} cold resumes',
+      'replay.paidFor': 'What this run paid for', 'replay.col.item': 'Item', 'replay.col.read': 'Read', 'replay.col.paid': 'Paid',
+      'replay.call': 'CALL {n}', 'replay.call.sub': '· {time} · context {ctx} · wrote {out}',
+      'replay.afterCompaction': ' · after compaction',
+      'replay.coldInfo': ' · cold resume after {gap}: wrote {n} again', 'replay.aPause': 'a pause',
+      'replay.nothingNew': 'nothing new since the last call',
+      'pr.kpi': 'per merged PR · {merged} merged · {lead} median',
+      'pr.title': 'PR cost', 'pr.empty.title': 'No PR costs yet',
+      'pr.empty.body': "A run is tied to a PR through the factory run log (<code>.git/factory/runs.jsonl</code>, with the run's worktree in <code>ws</code>) or through the PR numbers its own commands mention (marked ~).",
+      'pr.col.pr': 'PR', 'pr.col.runs': 'Runs', 'pr.col.back': 'Back', 'pr.col.state': 'State', 'pr.col.tokens': 'Tokens',
+      'pr.estimated': "Estimated from the runs' own commands", 'pr.state.merged': 'merged', 'pr.state.open': 'open',
+      'pr.right': 'each run counted in full',
+      'stuck.needs-human-old': 'waiting on a person', 'stuck.eta-slipped': 'past its promised date', 'stuck.stage-old': 'too long in its stage',
+      'stuck.max-rounds': 'at the round limit', 'stuck.preready-old': 'not ready yet', 'stuck.milestone-late': 'milestone late',
+      'stuck.dep-stuck': 'waits for stuck work',
+      'mvpart.done': 'Done', 'mvpart.ship': 'Review / QA', 'mvpart.build': 'Building', 'mvpart.queue': 'Ready', 'mvpart.early': 'Not started',
+      'mv.status.parked': 'No date · parked', 'mv.status.unknown': 'No forecast yet',
+      'mv.status.ok': 'On track', 'mv.status.risk': 'Tight', 'mv.status.late': 'Late', 'mv.status.eta': '{status} · ETA {date}',
+      'mv.roadmap': 'Roadmap', 'mv.legend.track': 'on track', 'mv.legend.tight': 'tight (< 3 days spare)',
+      'mv.legend.after': 'forecast after due', 'mv.legend.marks': '◆ forecast · | due · ┆ today',
+      'mv.card.due': '· due {date} ({n} d)', 'mv.card.tasks': '{n} tasks', 'mv.card.stuck': '{n} stuck',
+      'mv.card.needYou': ', {n} need you', 'mv.card.nothingStuck': 'nothing stuck',
+      'board.reading': 'Reading the milestone board…', 'board.empty.title': 'No milestone board for this project',
+      'board.empty.body': "The project's factory writes <code>.git/factory/board.json</code> (the <code>bot-board/1</code> file: milestones with due dates and forecasts, tasks with promised date, ETA and what is stuck). Bot Metrics shows it here and adds the tokens each task cost.",
+      'board.back': '← All milestones',
+      'board.next': 'Next: {title} — due {due}{forecast}.', 'board.next.forecast': ', forecast {date}',
+      'board.noNext': 'No dated milestone has open work.',
+      'board.ring': '{done} of {total} done', 'board.eyebrow': '{project} · delivery',
+      'board.updated': 'updated {time} · {date}',
+      'board.summary': '{dated} dated milestones: {ok} on track, {risk} tight, {late} late. {stuck} tasks are stuck; <span class="mv-you">{you} wait on you</span>.{finished}',
+      'board.finished': ' The bots finished {n} tasks in the last {days} days.',
+      'board.chip.track': 'on track', 'board.chip.tight': 'tight', 'board.chip.late': 'late', 'board.chip.you': 'need you',
+      'board.kpi.open': 'Open tasks', 'board.kpi.open.sub': '{n} milestones', 'board.kpi.done': 'Done', 'board.kpi.done.sub': 'in dated milestones',
+      'board.kpi.progress': 'In progress', 'board.kpi.progress.sub': 'building, review, QA', 'board.kpi.stuck': 'Stuck',
+      'board.kpi.stuck.sub': 'past their stage time', 'board.kpi.you': 'Need you', 'board.kpi.you.sub': 'only you can unblock',
+      'board.kpi.next': 'Next due', 'board.kpi.next.sub': '{n} d',
+      'board.milestones': 'Milestones', 'board.clickOne': 'click one for its tasks',
+      'board.more': '+ {n} more', 'board.chart.title': 'FINISHED PER DAY · {n} DAYS', 'board.chart.rate': '{done} · ~{avg}/day',
+      'board.waiting': 'Waiting on you', 'board.waiting.empty': 'Nothing waits on you',
+      'board.health': 'Backlog health', 'board.health.right': 'stuck tasks by age',
+      'board.age.0': '< 1 day', 'board.age.1': '1–3 days', 'board.age.2': '3–7 days', 'board.age.3': '> 7 days',
+      'mv.task.due': 'due {date}', 'mv.task.noDue': 'no due date', 'mv.task.forecast': ' · forecast {date}',
+      'mv.task.col.task': 'Task', 'mv.task.col.title': 'Title', 'mv.task.col.stage': 'Stage', 'mv.task.col.promised': 'Promised',
+      'mv.task.col.eta': 'ETA', 'mv.task.col.stuck': 'Stuck', 'mv.task.col.tokens': 'Tokens', 'mv.task.noOpen': 'No open tasks.',
+      'mv.task.who': ' · who: {who}',
+      'notes.changelog': 'Change log',
+      'notes.changelog.body': 'Write down what you changed (a model, a prompt, a schedule). It shows on that day in the timeline so you can see whether the change paid off.',
+      'notes.ph': 'e.g. QA moved to a smaller model', 'notes.add': 'Add for today', 'notes.title': 'Notes', 'notes.empty': 'No notes yet',
+      'notes.factory.title': "From the factory's changelog", 'notes.factory.day': 'Day', 'notes.factory.project': 'Project',
+      'notes.factory.change': 'Change',
+      'notes.factory.body': "A factory that keeps one file per rule change in <code>factory/changelog/</code> (as Orca Bot Factory does) shows its changes here and in the timeline, on their day, without anyone typing them. Last 30 days.",
+      'notes.factory.right': 'read from factory/changelog/, last 30 days',
+      'canvas.building': 'Building the canvas…', 'canvas.empty.title': 'No factory run log found',
+      'canvas.empty.body': 'The canvas follows tasks through <code>.git/factory/runs.jsonl</code> (one line per pipeline step) in the projects your bots work on. Bots without a run log still show in Usage and Runs.',
+      'canvas.title': 'Bot canvas · {project}', 'canvas.right': '{tasks} tasks · {bots} bots',
+      'canvas.live.tip': 'Live follows now and refreshes every 20 s', 'canvas.live': 'Live', 'canvas.replay': 'Replay',
+      'canvas.play.tip': 'Replay the span (space)',
+      'canvas.hint': 'drag to pan · scroll to zoom · hover a card or a bot · click a bot to replay its run',
+      'canvas.factory': 'Team in Bot Factory ↗', 'canvas.factory.tip': "Open this team in Bot Factory: each bot's stations, schedules and models",
+      'canvas.fit.tip': 'Fit',
+      'canvas.legend.running': 'bot running', 'canvas.legend.moves': '→ moves (thickness = how often)',
+      'canvas.legend.back': '⤺ sent back', 'canvas.legend.human': '↓ needs a person',
+      'canvas.showBot': 'Show {bot} in Bot Factory', 'canvas.tick.tip': '{ref} → {stage}\n{result} {station} · {time}',
+      'canvas.run.tip': '{bot} · {kind}\n{time} · {tokens} tokens\n{model}{noWork}\nclick to replay',
+      'canvas.lane.tip': '{bot} · {kind}\n{time} · {tokens} tokens{noWork}\nclick to replay',
+      'canvas.bench.run.tip': '{bot}\n{last}\nclick to replay', 'canvas.bench.last': 'last run {time} · {kind}', 'canvas.bench.none': 'no run before this time',
+      'canvas.noWork': 'found no work', 'canvas.clickReplay': 'click to replay', 'canvas.scrub.tip': 'drag to travel in time',
+      'canvas.workflow': 'Observed workflow', 'canvas.workflow.from': 'From', 'canvas.workflow.to': 'To', 'canvas.workflow.moves': 'Moves',
+      'canvas.workflow.kind': 'Kind', 'canvas.workflow.human': 'needs a person', 'canvas.workflow.back': 'sent back', 'canvas.workflow.forward': 'forward',
+      'canvas.workflow.right': 'stages and moves seen in the run log · the base for designing workflows',
+      'canvas.stage.tip': '{stage}: {n} tasks here', 'canvas.stage.tip.working': '\n{n} bot runs working',
+      'canvas.stage.working': '● {n} working', 'canvas.stage.waiting': 'waiting', 'canvas.stage.more': '+{n} more',
+      'canvas.human': 'NEEDS A PERSON', 'canvas.chatops': 'CHAT · OPS', 'canvas.talking': 'talking with you',
+      'canvas.others': 'scheduler, medic, others', 'canvas.bench': 'BENCH · NOT RUNNING',
+      'canvas.now': 'now', 'canvas.liveTime': 'live · updated {time}',
+      'canvas.chip.tip': '{ref}{tokens}\n{hist}', 'canvas.chip.tokens': ' · {tokens} tokens in {runs} runs',
+      'canvas.chip.pr': 'PR {n}', 'canvas.chip.issue': 'issue {n}',
+      'canvas.focusFail': 'Bot Factory is open, but this project has no factory folder to show {bot} in.',
+      'art.reading': 'Reading the artifact store…', 'art.empty.title': 'Nothing in the artifact store yet',
+      'art.empty.body': 'Bots add what they make with <code>factory/bin/artifact.sh add &lt;file|url&gt;</code>: release builds, designs, images, reviews, pages and links. The store is <code>.git/factory/artifacts/</code> (the <code>bot-artifacts/1</code> file); Bot Metrics shows it here.',
+      'art.items.one': '{n} item · {size} on this Mac', 'art.items.other': '{n} items · {size} on this Mac',
+      'art.search.ph': 'Search titles, issues, bots…', 'art.select': 'Select', 'art.selecting': '✓ Selecting', 'art.all': 'All',
+      'art.filter.milestone': 'Milestone ▾', 'art.filter.bot': 'Bot ▾', 'art.filter.anytime': 'Any time ▾',
+      'art.time.today': 'Today', 'art.time.week': 'Last 7 days', 'art.time.month': 'Last 30 days',
+      'art.clear': 'Clear filters', 'art.sort.newest': 'Newest first ▾', 'art.sort.biggest': 'Largest first',
+      'art.meter.tip': 'Space used on this Mac, by kind', 'art.noMatch': 'Nothing matches.',
+      'art.selected': '<b>{n}</b> selected', 'art.selectAll': 'Select all in view', 'art.cancel': 'Cancel', 'art.delete': 'Delete {n}',
+      'art.modal.one': 'Delete {n} item?', 'art.modal.other': 'Delete {n} items?',
+      'art.modal.trashOne': '{n} file ({size}) moves to the Trash, so you can still get it back there.',
+      'art.modal.trashOther': '{n} files ({size}) move to the Trash, so you can still get them back there.',
+      'art.modal.leaveOne': '{n} link or missing file only leaves the list.',
+      'art.modal.leaveOther': '{n} links or missing files only leave the list.',
+      'art.deleting': 'Deleting…', 'art.copy.ok': 'Copied',
+      'art.toast.deleted': 'Deleted {n}', 'art.toast.trash': ' · {size} to the Trash', 'art.toast.failed': ' · {n} could not be deleted',
+      'art.missing': 'file missing', 'art.linkFallback': 'link',
+      'art.thumb.missing': 'The file is no longer in the store.<br>Delete clears it from the list.',
+      'art.loadingPreview': 'Loading preview…', 'art.pagePreview': 'Page preview',
+      'art.noPreview': 'No preview for this file. Open it or show it in Finder.',
+      'art.close': 'Close (Esc)', 'art.madeBy': 'Made by', 'art.for': 'For', 'art.milestone': 'Milestone', 'art.none': 'none',
+      'art.added': 'Added', 'art.link': 'Link', 'art.size': 'Size', 'art.file': 'File', 'art.note': 'Note',
+      'art.openLink': 'Open link', 'art.open': 'Open', 'art.copyLink': 'Copy link', 'art.showFinder': 'Show in Finder',
+      'art.copyPath': 'Copy path', 'art.deleteBtn': 'Delete', 'art.link.issue': 'issue #',
+      'ak.build': 'Builds', 'ak.design': 'Designs', 'ak.media': 'Images & video', 'ak.doc': 'Docs', 'ak.page': 'Pages', 'ak.link': 'Links',
+      'akv.build': 'build', 'akv.design': 'design', 'akv.media': 'media', 'akv.doc': 'doc', 'akv.page': 'page', 'akv.link': 'link',
+      'akv.video': 'video', 'akv.image': 'image', 'art.extFallback': 'file',
+      'art.day.today': 'Today', 'art.day.yesterday': 'Yesterday', 'art.day.week': 'This week', 'art.day.older': 'Older'
+    },
+    zh: {
+      'view.usage': '用量', 'view.optimize': '优化', 'view.where': 'Token 去向', 'view.canvas': '画布',
+      'view.board': '里程碑', 'view.files': '产物', 'view.runs': '运行', 'view.prs': 'PR', 'view.notes': '备注',
+      'day.0': '星期日', 'day.1': '星期一', 'day.2': '星期二', 'day.3': '星期三', 'day.4': '星期四', 'day.5': '星期五', 'day.6': '星期六',
+      'time.now': '刚刚', 'time.justNow': '刚刚', 'time.yesterday': '昨天',
+      'time.bareMin': '{n} 分钟', 'time.bareHour': '{n} 小时', 'time.bareDay': '{n} 天',
+      'time.agoMin': '{n} 分钟前', 'time.agoHour': '{n} 小时前', 'time.agoDay': '{n} 天前',
+      'time.hours': '{n} 小时', 'time.minutes': '{n} 分钟', 'time.daysShort': '{n} 天',
+      'delta.prev': '较上一周期',
+      'shell.chip.station': '工位', 'shell.chip.bot': 'Bot', 'shell.chip.project': '项目', 'shell.clear': '清除',
+      'period.6h': '6 小时', 'period.24h': '24 小时', 'period.3d': '3 天', 'period.7d': '7 天',
+      'period.1d': '24 小时', 'period.7days': '7 天', 'period.14days': '14 天',
+      'shell.refresh.tip': '重新读取转录记录（⇧R）',
+      'shell.local': '● 本地',
+      'shell.scanning': '正在扫描… {part}', 'shell.scan.part': '第 {done}/{total} 份转录', 'shell.scan.listing': '正在列出转录记录',
+      'shell.scan.stats': '{range} · {n} 份转录 · {sec} 秒', 'shell.tokensOnly': '仅统计 Token · 数据不会离开本机',
+      'hint.period': '周期', 'hint.usage': '用量', 'hint.optimize': '优化', 'hint.where': '去向', 'hint.canvas': '画布',
+      'hint.milestones': '里程碑', 'hint.artifacts': '产物', 'hint.runs': '运行', 'hint.prs': 'PR', 'hint.refresh': '刷新',
+      'body.retry': '重试', 'body.loading': '正在读取 Bot 的转录记录…首次扫描需要几秒钟。',
+      'body.noRuns': '没有运行', 'body.noRuns.title': '未找到 Bot 运行',
+      'body.noRuns.body': 'Bot Metrics 会读取 <code>~/.claude/projects/*--orca-bots-*</code> 中的 Claude Code 转录记录，以及在 <code>~/.orca/bots/&lt;bot&gt;</code> 中启动的 Codex 和 omp 会话。运行一个 Bot，然后刷新。',
+      'err.notInOrca': '当前不在 Orca 中运行。', 'err.couldNotRead': '无法读取数据。',
+      'err.runGone': '该运行已不在扫描范围内。',
+      'cat.Startup context': '启动上下文', 'cat.Shell output': 'Shell 输出', 'cat.Harness lists': 'Harness 列表',
+      'cat.Own earlier output': '自身先前输出', 'cat.Prompts': '提示消息', 'cat.File reads': '文件读取',
+      'cat.Compacted summary': '压缩摘要', 'cat.Output': '输出', 'cat.Search': '搜索', 'cat.Edits': '编辑',
+      'cat.Subagents': '子代理', 'cat.Skills': '技能', 'cat.Web': '网页', 'cat.Tool loading': '工具加载',
+      'cat.MCP tools': 'MCP 工具', 'cat.Other tools': '其他工具', 'cat.Unexplained growth': '未解释增长',
+      'about.Startup context': '系统提示、工具列表、规则和任务：运行的每次调用都会重复读取它们。',
+      'about.Shell output': '命令打印出的内容。它会留在上下文中，之后每次调用都要再次付费。',
+      'about.Harness lists': '运行过程中声明的工具、MCP、技能和代理列表。',
+      'about.Own earlier output': '模型自己的工具调用、思考和回复，会被之后的调用重复读取。',
+      'about.Prompts': '运行期间发送给 Bot 的消息。',
+      'about.File reads': '使用 Read 工具读取的文件。',
+      'about.Compacted summary': '上下文压缩后用于替换原有上下文的摘要。',
+      'about.Output': '模型写出的 Token。',
+      'stage.Plan': '计划', 'stage.Ready': '就绪', 'stage.Build': '构建', 'stage.Review': '审查', 'stage.QA': 'QA',
+      'stage.Ship': '发布', 'stage.Done': '完成', 'stage.Human': '人工', 'stage.Chat': '聊天', 'stage.Ops': '运维',
+      'key.Tool list': '工具列表', 'key.MCP instructions': 'MCP 说明', 'key.Skill list': '技能列表', 'key.Agent list': '代理列表',
+      'key.Rules files': '规则文件', 'key.Hook context': 'Hook 上下文', 'key.Workspace state': '工作区状态',
+      'key.Developer notes': '开发者备注', 'key.Reminders': '提醒', 'key.Notices': '通知',
+      'key.Tool calls': '工具调用', 'key.Thinking': '思考', 'key.Replies': '回复', 'key.script': '脚本', 'key.context': '上下文', 'key.summary': '摘要',
+      'kind.Build (Opus)': '构建（Opus）', 'kind.Build (Sonnet)': '构建（Sonnet）', 'kind.Build': '构建', 'kind.Review': '审查',
+      'kind.QA': 'QA', 'kind.Ship': '发布', 'kind.Improver': '改进', 'kind.Medic': '维护', 'kind.Marketing': '市场',
+      'kind.Architect': '架构', 'kind.Navigator': '导航', 'kind.Security': '安全', 'kind.Nhịp alarm': 'Nhịp 闹钟',
+      'kind.Chat / handoff': '聊天 / 交接', 'kind.Look around': 'Look around', 'kind.Chat': '聊天',
+      'kind.builder': '构建', 'kind.builder-opus': '构建（Opus）', 'kind.builder-sonnet': '构建（Sonnet）', 'kind.reviewer': '审查',
+      'kind.qa': 'QA', 'kind.qa-mouse': 'QA', 'kind.shipper': '发布', 'kind.navigator': '导航', 'kind.architect': '架构',
+      'kind.designer': '设计', 'kind.improver': '改进', 'kind.medic': '维护', 'kind.marketing': '市场', 'kind.security': '安全',
+      'kind.jared': '市场', 'kind.nhip': 'Nhịp 闹钟', 'kind.chat': '聊天', 'kind.lookaround': 'Look around',
+      'board.stage.needs-human': '需要人工', 'board.stage.review': '审查', 'board.stage.building': '构建中', 'board.stage.build': '构建中',
+      'board.stage.qa': 'QA', 'board.stage.ready': '就绪', 'board.stage.design': '设计', 'board.stage.idea': '想法', 'board.stage.done': '完成',
+      'board.stage.ship': '发布', 'board.stage.shipping': '发布中', 'board.stage.plan': '计划', 'board.stage.triage': '分诊',
+      'milestone.none': '（无里程碑）',
+      'usage.lede.today': '今天 Bot 共使用了 <b>{tokens}</b> 个 Token。其中 <b>{reread}</b> 是在重复读取已有上下文；新输出占 <b>{out}</b>。',
+      'usage.lede.span': '最近 {days} 天 Bot 共使用了 <b>{tokens}</b> 个 Token。其中 <b>{reread}</b> 是在重复读取已有上下文；新输出占 <b>{out}</b>。',
+      'usage.kpi.tokens': 'Token', 'usage.kpi.calls': '调用', 'usage.kpi.reread': '重复读取', 'usage.kpi.startup': '启动开销', 'usage.kpi.nowork': '无工作',
+      'usage.calls.sub': '共 {runs} 次运行 · 每次运行 {per} 次', 'usage.reread.sub': '首次读取 {n}',
+      'usage.startup.sub': '每次运行的上下文，每次调用都会读取', 'usage.nowork.sub': '{n} 次运行以 NO_REPLY 结束',
+      'common.change': '修改', 'budget.weekRange': '{from} 至 {to}',
+      'timeline.title': '用量 · 时间线', 'timeline.hourly': '按小时', 'timeline.buckets': '每 {h} 小时',
+      'limits.title': '限额命中', 'limits.legend': '红色：命中 · 绿色：重置 · 新运行 = 在重置后 15 分钟内启动',
+      'usage.allCats': '查看所有类别及改进方法 →', 'usage.topBots': '头部 Bot', 'usage.topModels': '头部模型',
+      'usage.topRuns': '高耗运行', 'usage.clickReplay': '点击回放', 'usage.biggestSavings': '最大节省项',
+      'usage.allIdeas': '查看所有建议与做法 →',
+      'budget.bar.tip': '已用 {spent} · 预测 {forecast} · 预算 {budget}',
+      'budget.spent': '本周已用 <b>{spent}</b>，预算 {total}，本周已过去 {gone}。',
+      'budget.early': '本周才刚开始，暂时无法预测。',
+      'budget.pace': '按当前速度，预计本周结束时为 <b style="color:{color}">{forecast}</b>{tail}',
+      'budget.tail.over': '，超出预算 {n}。', 'budget.tail.under': '，未超出预算。',
+      'budget.legend.spent': '已用', 'budget.legend.forecast': '预测（直线）', 'budget.legend.budget': '预算',
+      'budget.col.station': '工位', 'budget.col.spent': '已用', 'budget.col.forecast': '预测', 'budget.col.budget': '预算',
+      'budget.noIdea': '本周预计将超出预算 {n}，但没有足够大的节省建议可显示。',
+      'budget.heading': '本周预计将超出预算 <b>{n}</b>。',
+      'budget.fix.enough': '在剩余 {days} 天内执行这 {n} 项即可拉回预算内：',
+      'budget.fix.notEnough': '即使剩余 {days} 天都执行这些也大约只能省下 {got}；其余部分需要减少运行次数：',
+      'budget.fix.one': '一项',
+      'budget.idea.col': '建议', 'budget.idea.save': '本周约省',
+      'budget.form.total': '每周 Token 上限', 'budget.form.total.ph': '例如 500M，留空表示不设',
+      'budget.form.day': '每周起始日', 'budget.form.st': '按工位设置', 'budget.form.st.ph': '可选，例如 Review=150M, QA=80M',
+      'common.save': '保存', 'budget.turnOff': '关闭',
+      'budget.about': '设置 Bot 每周可使用的 Token 数量。之后「用量」会显示本周已用和直线预测，本视图会给出能把预测拉回预算内的建议。选择你账号每周限额重置的星期几。设置保存在本机该插件的存储中。',
+      'budget.title': '每周预算', 'budget.right.on': '本周', 'budget.right.off': '已关闭',
+      'budget.err.badStation': '无法识别：“{part}”。请写成 Station=150M 的格式。',
+      'budget.err.badNumber': '请用 Token 数量填写预算，例如 500M 或 1.5B。',
+      'budget.saved.off': '预算已关闭。', 'budget.saved.ok': '已保存。',
+      'limit.5h': '5 小时限额', 'limit.week': '每周限额', 'limit.model': '模型限额', 'limit.limit': '限额',
+      'runs.one': '{n} 次运行', 'runs.other': '{n} 次运行',
+      'limits.col.hit': '命中', 'limits.col.limit': '限额', 'limits.col.stopped': '停止（此前已用）', 'limits.col.reset': '重置',
+      'limits.col.resumed': '重置后恢复', 'limits.col.new': '新运行',
+      'limits.noReset.tip': '未记录重置时间：以首次恢复调用为准',
+      'timeline.hit.tip': '{dt}\n{tokens} 个 Token · {calls} 次调用',
+      'timeline.factory': '工厂变更', 'timeline.note': '备注',
+      'timeline.limitHit.tip': '{limit} 命中 {dt}\n{n} 次运行停止',
+      'timeline.limitReset.tip': '{limit} 重置 {dt}\n恢复 {resumed} 次（{after}）· 新运行 {woke} 次（{wokeTokens}）',
+      'timeline.stat.peak': '峰值', 'timeline.stat.calls': '调用', 'timeline.stat.lastHour': '最近一小时', 'timeline.stat.lastBucket': '最后时段',
+      'timeline.stat.seen': '最近出现', 'timeline.stat.live': '当前活跃', 'timeline.stat.running': '{n} 个运行中', 'timeline.stat.idle': '空闲',
+      'timeline.stat.perCall': '每次调用',
+      'where.col.kind': '类别', 'where.col.top': '主要项目', 'where.col.used': '占用', 'where.col.tokens': 'Token',
+      'where.col.share': '占比', 'where.col.paid': '付费倍数', 'where.firstRead': '首次读取 {n}',
+      'where.small.hide': '隐藏 {n} 个小类别（{tokens}）', 'where.small.show': '显示 {n} 个小类别（{tokens}）',
+      'bots.col.bot': 'Bot', 'bots.col.tokens': 'Token', 'bots.col.avg': '平均/运行', 'bots.col.runs': '运行', 'bots.col.startup': '启动开销',
+      'bots.tip': '{bot}：{sessions} 次运行中有 {noreply} 次未找到工作（{tokens}）\n点击仅查看此 Bot',
+      'models.col.model': '模型', 'models.col.tokens': 'Token', 'models.col.output': '输出', 'models.col.calls': '调用',
+      'runs.col.started': '开始时间', 'runs.col.botStation': 'Bot · 工位', 'runs.col.where': '去向', 'runs.col.runs': '运行', 'runs.col.calls': '调用',
+      'runs.col.tokens': 'Token', 'runs.noWork': '无工作',
+      'savings.col.change': '改动', 'savings.col.now': '当前', 'savings.col.save': '约省',
+      'eff.quick': '快速修复', 'eff.medium': '需要一些工作', 'eff.bigger': '较大改动',
+      'opt.empty.title': '没有大的可削减项', 'opt.empty.body': '在此时间范围内，没有节省建议能超过总 Token 的 0.3%。',
+      'span.today': '今天', 'span.days': '最近 {days} 天',
+      'opt.kpi.save': '可节省', 'opt.kpi.save.sub': '≈ 占 {total}（{span}）的 {pct}',
+      'opt.kpi.quick': '快速修复', 'opt.kpi.quick.sub': '{n} 条建议，多为设置和提示',
+      'opt.kpi.biggest': '最大建议', 'opt.kpi.ideas': '建议数', 'opt.kpi.ideas.sub': '按节省的 Token 排序',
+      'opt.gauge.tip': '{title}\n约省 {n}',
+      'opt.panel.title': '节省空间在哪',
+      'opt.panel.body': '全部执行大约能削减 <b>{cap}</b> 个 Token（{span}）。先从快速修复开始：它们只是设置、提示和少量脚本。',
+      'opt.legend.bar': '长条 = 全部 Token（{span}）', 'opt.panel.right': '粗略估算 · 建议之间可能重叠',
+      'opt.who.tip': '{bot} 承担其中 {n}\n点击仅查看 {bot}', 'opt.station.tip': '工位 {k}：{n}',
+      'opt.save.sub': '当前 {now} · {pct}', 'opt.seeTokens': '查看 Token →',
+      'did.title': '有效果吗？', 'did.factory': '工厂', 'did.tooEarly': '为时过早', 'did.notEnough': '天数不足',
+      'did.col.day': '日期', 'did.col.change': '改动', 'did.col.before': '之前', 'did.col.after': '之后', 'did.col.perRun': '每次运行',
+      'did.empty': '做出这类改动时，在 {notes} 中添加一行。此表会比较改动前后各 3 天的每次运行 Token。',
+      'did.empty.notesLink': '备注', 'did.right': '每次运行 Token，改动前 3 天对比改动后 3 天',
+      'where.makeup': '上下文构成', 'where.byCat': '按类别',
+      'where.byCat.right': '点击行查看具体内容 · 付费倍数 = 总计 ÷ 首次读取',
+      'where.makeup.right': '{tokens} 个 Token · {calls} 次调用',
+      'where.cold.title': '冷恢复',
+      'where.cold.body': '<b>{calls}</b> 次调用（分布在 {runs} 次运行中）在超过提示缓存寿命的暂停后返回（中位暂停 {gap}），并把 <b>{tokens}</b> 原本已有的上下文重新写入缓存，占全部 Token 的 {share}。',
+      'where.cold.note': '这些 Token 已计入上方类别；暂停只改变计费方式：按缓存写入而非便宜的缓存读取计费。回放中会用蓝色标出这些调用。{link}',
+      'where.cold.link': '查看运行 →',
+      'where.cold.right': '暂停超过缓存寿命，导致大部分上下文被重新写入',
+      'where.change': '改进建议', 'where.change.right': '粗略估算，用于排序优先查看项',
+      'where.startup.title': '各 Bot 的启动上下文', 'where.startup.col.bot': 'Bot', 'where.startup.col.runs': '运行', 'where.startup.col.avg': '平均',
+      'where.files.title': '重复读取最多的文件', 'where.files.col.file': '文件', 'where.files.col.read': '读取', 'where.files.col.paid': '付费',
+      'runs.empty': '此时间范围内没有运行', 'runs.top': '最耗 Token 的运行', 'runs.top.right': '点击一次运行，逐次调用回放',
+      'runs.byStation': '按工位统计费用', 'runs.col.station': '工位', 'runs.col.avg': '平均/运行',
+      'replay.back': '← 所有运行', 'replay.run': '运行', 'replay.cost': '运行费用', 'replay.paid': '截至目前已付费', 'replay.ctx': '当前上下文',
+      'replay.cost.sub': '{calls} 次调用 · 每次 {per}', 'replay.paid.sub': '第 {i}/{n} 次调用', 'replay.ctx.sub': '启动 {s} · 最大 {m}',
+      'replay.panel.title': '回放 · 每次调用的上下文',
+      'replay.panel.body': '每根柱子代表一次模型调用，高度是它重复读取的上下文{compactions}。{cold}悬停可查看详情。',
+      'replay.panel.compactions': '；虚线表示上下文压缩',
+      'replay.panel.cold': '蓝线表示冷恢复，即长时间暂停后把上下文重新写入缓存的调用。',
+      'replay.panel.coldShort': '；蓝线表示冷恢复，即长时间暂停后把上下文重新写入缓存的调用',
+      'replay.first': '仅显示前 {n} 次调用（共 {calls} 次）。',
+      'replay.right': '{dt} · {n} 次压缩', 'replay.right.coldOne': ' · {n} 次冷恢复', 'replay.right.coldOther': ' · {n} 次冷恢复',
+      'replay.paidFor': '本次运行的付费内容', 'replay.col.item': '项目', 'replay.col.read': '读取', 'replay.col.paid': '付费',
+      'replay.call': '调用 {n}', 'replay.call.sub': '· {time} · 上下文 {ctx} · 写出 {out}',
+      'replay.afterCompaction': ' · 压缩后',
+      'replay.coldInfo': ' · 暂停 {gap} 后冷恢复：重新写入 {n}', 'replay.aPause': '一段暂停',
+      'replay.nothingNew': '自上次调用以来没有新增内容',
+      'pr.kpi': '每个已合并 PR · 已合并 {merged} 个 · 中位 {lead}',
+      'pr.title': 'PR 费用', 'pr.empty.title': '还没有 PR 费用',
+      'pr.empty.body': '运行通过工厂运行日志（<code>.git/factory/runs.jsonl</code>，其中 <code>ws</code> 为运行的工作树）或运行自身命令中提到的 PR 编号（标记为 ~）关联到 PR。',
+      'pr.col.pr': 'PR', 'pr.col.runs': '运行', 'pr.col.back': '退回', 'pr.col.state': '状态', 'pr.col.tokens': 'Token',
+      'pr.estimated': '根据运行自身命令估算', 'pr.state.merged': '已合并', 'pr.state.open': '打开',
+      'pr.right': '每次运行按完整费用计入',
+      'stuck.needs-human-old': '等待人工处理', 'stuck.eta-slipped': '已超过承诺日期', 'stuck.stage-old': '在当前阶段停留过久',
+      'stuck.max-rounds': '达到轮次上限', 'stuck.preready-old': '尚未就绪', 'stuck.milestone-late': '里程碑延期',
+      'stuck.dep-stuck': '等待阻塞的工作',
+      'mvpart.done': '完成', 'mvpart.ship': '审查 / QA', 'mvpart.build': '构建中', 'mvpart.queue': '就绪', 'mvpart.early': '未开始',
+      'mv.status.parked': '无日期 · 已搁置', 'mv.status.unknown': '暂无预测',
+      'mv.status.ok': '按计划', 'mv.status.risk': '紧张', 'mv.status.late': '延期', 'mv.status.eta': '{status} · 预计 {date}',
+      'mv.roadmap': '路线图', 'mv.legend.track': '按计划', 'mv.legend.tight': '紧张（余量 < 3 天）',
+      'mv.legend.after': '预测晚于截止', 'mv.legend.marks': '◆ 预测 · | 截止 · ┆ 今天',
+      'mv.card.due': '· 截止 {date}（{n} 天）', 'mv.card.tasks': '{n} 个任务', 'mv.card.stuck': '{n} 项阻塞',
+      'mv.card.needYou': '，其中 {n} 项需要你处理', 'mv.card.nothingStuck': '没有阻塞',
+      'board.reading': '正在读取里程碑看板…', 'board.empty.title': '该项目没有里程碑看板',
+      'board.empty.body': '项目的工厂会写入 <code>.git/factory/board.json</code>（<code>bot-board/1</code> 文件：包含截止日期和预测的里程碑，以及带承诺日期、ETA 和阻塞情况的任务）。Bot Metrics 会在这里显示，并补充每个任务消耗的 Token。',
+      'board.back': '← 所有里程碑',
+      'board.next': '下一个：{title} — 截止 {due}{forecast}。', 'board.next.forecast': '，预计 {date}',
+      'board.noNext': '没有带日期的里程碑尚有未完成工作。',
+      'board.ring': '已完成 {done}/{total}', 'board.eyebrow': '{project} · 交付',
+      'board.updated': '更新于 {time} · {date}',
+      'board.summary': '{dated} 个带日期的里程碑：{ok} 个按计划，{risk} 个紧张，{late} 个延期。{stuck} 个任务阻塞；<span class="mv-you">{you} 个等待你处理</span>。{finished}',
+      'board.finished': '过去 {days} 天 Bot 完成了 {n} 个任务。',
+      'board.chip.track': '按计划', 'board.chip.tight': '紧张', 'board.chip.late': '延期', 'board.chip.you': '需要你',
+      'board.kpi.open': '未完成任务', 'board.kpi.open.sub': '{n} 个里程碑', 'board.kpi.done': '已完成', 'board.kpi.done.sub': '带日期的里程碑中',
+      'board.kpi.progress': '进行中', 'board.kpi.progress.sub': '构建、审查、QA', 'board.kpi.stuck': '阻塞',
+      'board.kpi.stuck.sub': '超出阶段时间', 'board.kpi.you': '需要你', 'board.kpi.you.sub': '只有你能解除',
+      'board.kpi.next': '最近截止', 'board.kpi.next.sub': '{n} 天',
+      'board.milestones': '里程碑', 'board.clickOne': '点击查看任务',
+      'board.more': '还有 {n} 项', 'board.chart.title': '每天完成 · {n} 天', 'board.chart.rate': '{done} · 约 {avg}/天',
+      'board.waiting': '等待你处理', 'board.waiting.empty': '没有等待你处理的事项',
+      'board.health': '积压健康度', 'board.health.right': '按阻塞时长统计的任务',
+      'board.age.0': '< 1 天', 'board.age.1': '1–3 天', 'board.age.2': '3–7 天', 'board.age.3': '> 7 天',
+      'mv.task.due': '截止 {date}', 'mv.task.noDue': '无截止日期', 'mv.task.forecast': ' · 预计 {date}',
+      'mv.task.col.task': '任务', 'mv.task.col.title': '标题', 'mv.task.col.stage': '阶段', 'mv.task.col.promised': '承诺',
+      'mv.task.col.eta': 'ETA', 'mv.task.col.stuck': '阻塞', 'mv.task.col.tokens': 'Token', 'mv.task.noOpen': '没有未完成任务。',
+      'mv.task.who': ' · 负责人：{who}',
+      'notes.changelog': '变更记录',
+      'notes.changelog.body': '记录你做了什么改动（模型、提示、计划）。它会显示在时间线对应日期上，方便你判断改动是否值得。',
+      'notes.ph': '例如：QA 换成了更小的模型', 'notes.add': '添加到今天', 'notes.title': '备注', 'notes.empty': '还没有备注',
+      'notes.factory.title': '来自工厂变更日志', 'notes.factory.day': '日期', 'notes.factory.project': '项目',
+      'notes.factory.change': '改动',
+      'notes.factory.body': '如果工厂在 <code>factory/changelog/</code> 中为每次规则变更保留一个文件（Orca Bot Factory 就是如此），这些变更会自动显示在这里和时间线的对应日期上，无需手动输入。仅显示最近 30 天。',
+      'notes.factory.right': '读取自 factory/changelog/，最近 30 天',
+      'canvas.building': '正在构建画布…', 'canvas.empty.title': '未找到工厂运行日志',
+      'canvas.empty.body': '画布通过 Bot 所在项目中的 <code>.git/factory/runs.jsonl</code>（每个流水线步骤一行）跟踪任务。没有运行日志的 Bot 仍会显示在「用量」和「运行」中。',
+      'canvas.title': 'Bot 画布 · {project}', 'canvas.right': '{tasks} 个任务 · {bots} 个 Bot',
+      'canvas.live.tip': '实时模式跟随当前时间，每 20 秒刷新', 'canvas.live': '实时', 'canvas.replay': '回放',
+      'canvas.play.tip': '回放该时间段（空格）',
+      'canvas.hint': '拖动平移 · 滚轮缩放 · 悬停卡片或 Bot · 点击 Bot 回放其运行',
+      'canvas.factory': '在 Bot Factory 中查看团队 ↗', 'canvas.factory.tip': '在 Bot Factory 中打开此团队：查看每个 Bot 的工位、计划和模型',
+      'canvas.fit.tip': '适应窗口',
+      'canvas.legend.running': 'Bot 运行中', 'canvas.legend.moves': '→ 流转（粗细 = 频率）',
+      'canvas.legend.back': '⤺ 被退回', 'canvas.legend.human': '↓ 需要人工',
+      'canvas.showBot': '在 Bot Factory 中显示 {bot}', 'canvas.tick.tip': '{ref} → {stage}\n{result} {station} · {time}',
+      'canvas.run.tip': '{bot} · {kind}\n{time} · {tokens} 个 Token\n{model}{noWork}\n点击回放',
+      'canvas.lane.tip': '{bot} · {kind}\n{time} · {tokens} 个 Token{noWork}\n点击回放',
+      'canvas.bench.run.tip': '{bot}\n{last}\n点击回放', 'canvas.bench.last': '上次运行 {time} · {kind}', 'canvas.bench.none': '此前没有运行',
+      'canvas.noWork': '未找到工作', 'canvas.clickReplay': '点击回放', 'canvas.scrub.tip': '拖动以调整时间',
+      'canvas.workflow': '观察到的流程', 'canvas.workflow.from': '从', 'canvas.workflow.to': '到', 'canvas.workflow.moves': '次数',
+      'canvas.workflow.kind': '类型', 'canvas.workflow.human': '需要人工', 'canvas.workflow.back': '被退回', 'canvas.workflow.forward': '向前',
+      'canvas.workflow.right': '从运行日志中看到的阶段与流转 · 设计流程的依据',
+      'canvas.stage.tip': '{stage}：这里有 {n} 个任务', 'canvas.stage.tip.working': '\n{n} 个 Bot 运行中',
+      'canvas.stage.working': '● {n} 工作中', 'canvas.stage.waiting': '等待中', 'canvas.stage.more': '还有 {n} 个',
+      'canvas.human': '需要人工', 'canvas.chatops': '聊天 · 运维', 'canvas.talking': '正在与你对话',
+      'canvas.others': '调度、维护等', 'canvas.bench': '闲置 · 未运行',
+      'canvas.now': '现在', 'canvas.liveTime': '实时 · 更新于 {time}',
+      'canvas.chip.tip': '{ref}{tokens}\n{hist}', 'canvas.chip.tokens': ' · {tokens} 个 Token，来自 {runs} 次运行',
+      'canvas.chip.pr': 'PR {n}', 'canvas.chip.issue': '议题 {n}',
+      'canvas.focusFail': 'Bot Factory 已打开，但该项目没有 factory 文件夹，无法显示 {bot}。',
+      'art.reading': '正在读取产物存储…', 'art.empty.title': '产物存储中还没有内容',
+      'art.empty.body': 'Bot 使用 <code>factory/bin/artifact.sh add &lt;file|url&gt;</code> 添加它们制作的内容：发布构建、设计、图片、审查、页面和链接。存储位置是 <code>.git/factory/artifacts/</code>（<code>bot-artifacts/1</code> 文件）；Bot Metrics 会在这里显示。',
+      'art.items.one': '{n} 个项目 · 本机共 {size}', 'art.items.other': '{n} 个项目 · 本机共 {size}',
+      'art.search.ph': '搜索标题、issue、Bot…', 'art.select': '选择', 'art.selecting': '✓ 选择中', 'art.all': '全部',
+      'art.filter.milestone': '里程碑 ▾', 'art.filter.bot': 'Bot ▾', 'art.filter.anytime': '任意时间 ▾',
+      'art.time.today': '今天', 'art.time.week': '最近 7 天', 'art.time.month': '最近 30 天',
+      'art.clear': '清除筛选', 'art.sort.newest': '最新优先 ▾', 'art.sort.biggest': '最大优先',
+      'art.meter.tip': '本机占用空间（按类型）', 'art.noMatch': '没有匹配项。',
+      'art.selected': '<b>{n}</b> 项已选', 'art.selectAll': '选择当前视图全部', 'art.cancel': '取消', 'art.delete': '删除 {n}',
+      'art.modal.one': '删除 {n} 个项目？', 'art.modal.other': '删除 {n} 个项目？',
+      'art.modal.trashOne': '{n} 个文件（{size}）会移到废纸篓，仍可从那里恢复。',
+      'art.modal.trashOther': '{n} 个文件（{size}）会移到废纸篓，仍可从那里恢复。',
+      'art.modal.leaveOne': '{n} 个链接或缺失文件只会从列表中移除。',
+      'art.modal.leaveOther': '{n} 个链接或缺失文件只会从列表中移除。',
+      'art.deleting': '删除中…', 'art.copy.ok': '已复制',
+      'art.toast.deleted': '已删除 {n} 项', 'art.toast.trash': ' · {size} 已移到废纸篓', 'art.toast.failed': ' · {n} 项无法删除',
+      'art.missing': '文件缺失', 'art.linkFallback': '链接',
+      'art.thumb.missing': '文件已不在存储中。<br>删除会将其从列表中清除。',
+      'art.loadingPreview': '正在加载预览…', 'art.pagePreview': '页面预览',
+      'art.noPreview': '此文件无法预览。请打开它或在访达中显示。',
+      'art.close': '关闭（Esc）', 'art.madeBy': '创建者', 'art.for': '关联', 'art.milestone': '里程碑', 'art.none': '无',
+      'art.added': '添加时间', 'art.link': '链接', 'art.size': '大小', 'art.file': '文件', 'art.note': '备注',
+      'art.openLink': '打开链接', 'art.open': '打开', 'art.copyLink': '复制链接', 'art.showFinder': '在访达中显示',
+      'art.copyPath': '复制路径', 'art.deleteBtn': '删除', 'art.link.issue': '议题 #',
+      'ak.build': '构建产物', 'ak.design': '设计', 'ak.media': '图片与视频', 'ak.doc': '文档', 'ak.page': '页面', 'ak.link': '链接',
+      'akv.build': '构建', 'akv.design': '设计', 'akv.media': '媒体', 'akv.doc': '文档', 'akv.page': '页面', 'akv.link': '链接',
+      'akv.video': '视频', 'akv.image': '图片', 'art.extFallback': '文件',
+      'art.day.today': '今天', 'art.day.yesterday': '昨天', 'art.day.week': '本周', 'art.day.older': '更早'
+    }
+  }
+  function t(key, vars) {
+    const dict = I18N[LANG] || I18N.en
+    let s = Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : (Object.prototype.hasOwnProperty.call(I18N.en, key) ? I18N.en[key] : key)
+    if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] == null ? '' : String(vars[k])))
+    return s
+  }
+  const catLabel = (c) => (I18N[LANG] && Object.prototype.hasOwnProperty.call(I18N[LANG], 'cat.' + c) ? t('cat.' + c) : c)
+  const stageLabel = (s) => (I18N[LANG] && Object.prototype.hasOwnProperty.call(I18N[LANG], 'stage.' + s) ? t('stage.' + s) : s)
+  const keyLabel = (k) => (I18N[LANG] && Object.prototype.hasOwnProperty.call(I18N[LANG], 'key.' + k) ? t('key.' + k) : k)
+  const kindLabel = (k) => {
+    const raw = String(k == null ? '' : k).replace(/^station:/, '')
+    if (LANG === 'zh') return I18N.zh['kind.' + raw] || I18N.zh['kind.' + k] || raw
+    return raw
+  }
+  const boardStage = (s) => (I18N[LANG] && Object.prototype.hasOwnProperty.call(I18N[LANG], 'board.stage.' + s) ? t('board.stage.' + s) : s)
+  const milestoneName = (m) => (m === '(no milestone)' ? t('milestone.none') : m)
+  const dayName = (i) => t('day.' + (((Number(i) % 7) + 7) % 7))
+  function syncLocale() {
+    const next = readLocale()
+    if (next === LOCALE) return false
+    LOCALE = next
+    const nextLang = /^zh/i.test(next) ? 'zh' : 'en'
+    const changed = nextLang !== LANG
+    LANG = nextLang
+    return changed
+  }
+
   // Bot Metrics. Talks only to this plugin's worker: metrics.get, canvas.get, board.get, artifacts.*, session.get, markers.*.
 
   const CAT = {
@@ -430,9 +973,8 @@
     files: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3.5 7.5V18a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V9.5A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z"/><path d="M8 13.5h8"/></svg>',
     minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>'
   }
-  const VIEWS = [['usage', 'Usage'], ['optimize', 'Optimize'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['board', 'Milestones'], ['files', 'Artifacts'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
+  const VIEWS = [['usage', 'view.usage'], ['optimize', 'view.optimize'], ['where', 'view.where'], ['canvas', 'view.canvas'], ['board', 'view.board'], ['files', 'view.files'], ['runs', 'view.runs'], ['prs', 'view.prs'], ['notes', 'view.notes']]
 
-  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
   const B2 = { total: null, day: 1, st: '', msg: '' } // the budget form while it is edited (null: not yet from the worker)
   const S = { view: 'usage', days: 7, filter: {}, data: null, loading: false, err: '', open: {}, small: false, sess: null, sessLoading: false, at: -1, playing: false, timer: 0, note: '', anim: true }
   const C = { hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false, toast: '', opening: false }
@@ -447,7 +989,7 @@
     if (a >= 1e3) return (n / 1e3).toFixed(a >= 1e5 ? 0 : 1) + 'K'
     return String(Math.round(n))
   }
-  const int = (n) => Math.round(n).toLocaleString('en-US')
+  const int = (n) => Math.round(n).toLocaleString(LANG === 'zh' ? 'zh-CN' : 'en-US')
   const pct = (a, b) => (b ? (100 * a) / b : 0)
   const p1 = (x) => (x >= 10 ? x.toFixed(0) : x.toFixed(1)) + '%'
   const cc = (c) => CAT[c] || '#8b93a7'
@@ -455,11 +997,12 @@
   function ago(ms) {
     if (!ms) return '–'
     const m = Math.max(0, Math.round((Date.now() - ms) / 60000))
-    return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 2880 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'
+    return m < 1 ? t('time.now') : m < 60 ? t('time.bareMin', { n: m }) : m < 2880 ? t('time.bareHour', { n: Math.round(m / 60) }) : t('time.bareDay', { n: Math.round(m / 1440) })
   }
   const p2 = (n) => String(n).padStart(2, '0')
   const hm = (ms) => { const d = new Date(ms); return p2(d.getHours()) + ':' + p2(d.getMinutes()) }
-  const dt = (ms) => { const d = new Date(ms); return p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + hm(ms) }
+  const dt = (ms) => { const d = new Date(ms); return LANG === 'zh' ? (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm(ms) : p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + hm(ms) }
+  const dtDay = (ms) => { const d = new Date(ms); return LANG === 'zh' ? (d.getMonth() + 1) + '月' + d.getDate() + '日' : p2(d.getMonth() + 1) + '-' + p2(d.getDate()) }
   function botColor(name) {
     let h = 0
     for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
@@ -469,13 +1012,13 @@
   function delta(now, prev) {
     if (!prev) return ''
     const d = pct(now - prev, prev)
-    return `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%</span> vs previous`
+    return `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%</span> ${t('delta.prev')}`
   }
   function stack(cats, h) {
     const tot = Object.values(cats || {}).reduce((a, b) => a + b, 0)
     if (!tot) return `<div class="stack"${h ? ` style="height:${h}px"` : ''}></div>`
     return `<div class="stack"${h ? ` style="height:${h}px"` : ''}>` + order().filter((c) => cats[c] > 0 && pct(cats[c], tot) > 0.3).map((c) =>
-      `<i style="width:${pct(cats[c], tot)}%;background:${cc(c)}" data-tip="${esc(c)}\n${fmt(cats[c])} · ${p1(pct(cats[c], tot))}"></i>`).join('') + '</div>'
+      `<i style="width:${pct(cats[c], tot)}%;background:${cc(c)}" data-tip="${esc(catLabel(c))}\n${fmt(cats[c])} · ${p1(pct(cats[c], tot))}"></i>`).join('') + '</div>'
   }
   const panel = (title, color, body, right = '', pad = false) =>
     `<section class="pn" style="--c:${color}"><header><i></i><span class="t">${title}</span>${right ? `<span class="r">${right}</span>` : ''}</header>${pad ? `<div class="bd">${body}</div>` : body}</section>`
@@ -484,18 +1027,23 @@
   // ---------- data ----------
   function call(name, input, timeoutMs) {
     const o = window.orca
-    if (!o) return Promise.reject(new Error('Not running inside Orca.'))
+    if (!o) return Promise.reject(new Error(t('err.notInOrca')))
     return o.plugin && o.plugin.request ? o.plugin.request(name, input, { timeoutMs }) : o.host.call('plugin.request', { name, input, timeoutMs }).then((r) => r.output)
   }
-  const errText = (e) => (e && (e.code ? e.code + ': ' : '') + (e.message || e)) || 'Could not read the numbers.'
+  const errText = (e) => (e && (e.code ? e.code + ': ' : '') + (e.message || e)) || t('err.couldNotRead')
   let poll = 0
+  let loadSeq = 0
   async function load(refresh, quiet) {
     clearTimeout(poll)
+    const seq = ++loadSeq
     if (!quiet) { S.loading = true; S.err = ''; render() }
     try {
-      S.data = await call('metrics.get', { days: S.days, refresh: !!refresh, filter: S.filter }, 180000)
+      const data = await call('metrics.get', { days: S.days, refresh: !!refresh, filter: S.filter, locale: LOCALE }, 180000)
+      if (seq !== loadSeq) return
+      S.data = data
       S.anim = !quiet
     } catch (e) {
+      if (seq !== loadSeq) return
       S.err = errText(e)
     }
     S.loading = false
@@ -528,7 +1076,7 @@
     if (S.view === 'board') render()
   }
   // ---------- Artifacts ----------
-  const AK = { build: ['Builds', 'var(--grn)'], design: ['Designs', 'var(--pnk)'], media: ['Images & video', 'var(--blu)'], doc: ['Docs', 'var(--yel)'], page: ['Pages', 'var(--tea)'], link: ['Links', 'var(--vio)'] }
+  const AK = { build: ['ak.build', 'var(--grn)'], design: ['ak.design', 'var(--pnk)'], media: ['ak.media', 'var(--blu)'], doc: ['ak.doc', 'var(--yel)'], page: ['ak.page', 'var(--tea)'], link: ['ak.link', 'var(--vio)'] }
   const A = { data: null, loading: false, project: '', kind: '', q: '', ms: '', bot: '', when: '', sort: 'new', sel: null, open: '', prev: {}, thumbs: {}, tbusy: false, confirm: false, busy: false, toast: '' }
   async function loadArtifacts(refresh) {
     A.loading = true; render()
@@ -563,21 +1111,32 @@
     A.tbusy = false
     if (S.view === 'files') { render(); setTimeout(afThumbs, 0) }
   }
-  function afToast(t) { A.toast = t; render(); setTimeout(() => { if (A.toast === t) { A.toast = ''; if (S.view === 'files') render() } }, 2600) }
+  function afToast(msg) { A.toast = msg; render(); setTimeout(() => { if (A.toast === msg) { A.toast = ''; if (S.view === 'files') render() } }, 2600) }
   const afSize = (b) => !b ? '' : b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB' : (b / 1073741824).toFixed(2) + ' GB'
-  function afAgo(t) {
-    const ms = Date.now() - Date.parse(t)
+  function afAgo(str) {
+    const ms = Date.now() - Date.parse(str)
     if (!(ms >= 0)) return ''
     const m = Math.round(ms / 60000)
-    if (m < 60) return m <= 1 ? 'just now' : m + ' min ago'
+    if (m < 60) return m <= 1 ? t('time.justNow') : t('time.agoMin', { n: m })
     const h = Math.round(m / 60)
-    if (h < 24) return h + ' h ago'
+    if (h < 24) return t('time.agoHour', { n: h })
     const d = Math.round(h / 24)
-    return d === 1 ? 'yesterday' : d < 14 ? d + ' d ago' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    return d === 1 ? t('time.yesterday') : d < 14 ? t('time.agoDay', { n: d }) : new Date(str).toLocaleDateString(LANG === 'zh' ? 'zh-CN' : undefined, { day: 'numeric', month: 'short' })
+  }
+  const AF_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  function afDayLabel(d) {
+    const k = { Today: 'art.day.today', Yesterday: 'art.day.yesterday', 'This week': 'art.day.week', Older: 'art.day.older' }[d]
+    if (k) return t(k)
+    if (LANG === 'zh') {
+      const m = /^([A-Z][a-z]+) (\d{4})$/.exec(d)
+      const mi = m ? AF_MONTHS.indexOf(m[1]) : -1
+      if (mi >= 0) return m[2] + '年' + (mi + 1) + '月'
+    }
+    return d
   }
   const afBotC = (b) => { let h = 0; for (const c of b || '') h = (h * 31 + c.charCodeAt(0)) >>> 0; return b === 'owner' ? 'var(--mu)' : BOTC[h % BOTC.length] }
   const afRef = (a) => a.pr ? 'PR #' + a.pr : a.issue ? '#' + a.issue : ''
-  const afHost = (u) => { try { return new URL(u).host.replace(/^www\./, '') } catch { return 'link' } }
+  const afHost = (u) => { try { return new URL(u).host.replace(/^www\./, '') } catch { return t('art.linkFallback') } }
   const afExt = (a) => ((a.path || '').split('.').pop() || '').toLowerCase()
   function afVisible() {
     const v = A.data
@@ -596,7 +1155,7 @@
     if (a.thumb && th === undefined) return `<div class="af-ico" style="opacity:.3">◌</div>`
     const mime = a.mime || ''
     if (mime.startsWith('video/')) return `<div class="af-play">▶</div>`
-    if (a.kind === 'build') { const ver = (/\d+\.\d+(\.\d+)?/.exec(a.title) || [''])[0]; return `<div class="af-box">📦</div><span class="af-ver">${ver ? 'v' + esc(ver) + ' · ' : ''}.${esc(afExt(a) || 'file')}</span>` }
+    if (a.kind === 'build') { const ver = (/\d+\.\d+(\.\d+)?/.exec(a.title) || [''])[0]; return `<div class="af-box">📦</div><span class="af-ver">${ver ? 'v' + esc(ver) + ' · ' : ''}.${esc(afExt(a) || t('art.extFallback'))}</span>` }
     if (a.url) { const h = afHost(a.url); return `<div class="af-lnk"><div class="fav" style="background:${h.includes('claude.ai') ? '#c96442' : h.includes('github') ? '#4b5563' : h.includes('itch') ? '#fa5c5c' : afBotC(h)}">${esc(h[0] ? h[0].toUpperCase() : '↗')}</div><div class="host">${esc(h)}</div></div>` }
     if (a.kind === 'page' || mime === 'text/html') return `<div class="af-win"><div class="tb"><i></i><i></i><i></i></div><div class="pg">${esc(a.title)}</div></div>`
     if (mime.startsWith('text/') || a.kind === 'doc') return `<div class="af-paper"><h4>${esc(a.title)}</h4><div class="ln" style="width:86%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:78%"></div><div class="ln" style="width:52%"></div><div class="ln" style="width:66%"></div></div>`
@@ -604,9 +1163,9 @@
   }
   function afCard(a) {
     const sel = A.sel && A.sel.has(a.id), col = AK[a.kind][1], video = (a.mime || '').startsWith('video/')
-    const badge = a.kind === 'media' ? (video ? 'video' : 'image') : a.kind
-    return `<div class="af-card ${sel ? 'sel' : ''} ${A.open === a.id ? 'open' : ''}" data-act="afcard" data-id="${esc(a.id)}"><div class="af-th">${afThumb(a)}${A.sel ? `<span class="af-ck">${sel ? '✓' : ''}</span>` : ''}<span class="af-kind" style="--c:${col}">${badge}</span>${a.missing ? '<span class="af-miss">file missing</span>' : ''}</div>
-      <div class="af-bd"><div class="t" title="${esc(a.title)}">${esc(a.title)}</div><div class="m"><i class="af-dot" style="background:${afBotC(a.bot)}"></i>${esc(a.bot)}${afRef(a) ? ' · ' + esc(afRef(a)) : ''}<span class="r">${a.url ? 'link' : afSize(a.size)}</span></div><div class="m">${esc(afAgo(a.time))}</div></div></div>`
+    const badge = a.kind === 'media' ? (video ? t('akv.video') : t('akv.image')) : t('akv.' + a.kind)
+    return `<div class="af-card ${sel ? 'sel' : ''} ${A.open === a.id ? 'open' : ''}" data-act="afcard" data-id="${esc(a.id)}"><div class="af-th">${afThumb(a)}${A.sel ? `<span class="af-ck">${sel ? '✓' : ''}</span>` : ''}<span class="af-kind" style="--c:${col}">${esc(badge)}</span>${a.missing ? `<span class="af-miss">${esc(t('art.missing'))}</span>` : ''}</div>
+      <div class="af-bd"><div class="t" title="${esc(a.title)}">${esc(a.title)}</div><div class="m"><i class="af-dot" style="background:${afBotC(a.bot)}"></i>${esc(a.bot)}${afRef(a) ? ' · ' + esc(afRef(a)) : ''}<span class="r">${a.url ? esc(t('art.linkFallback')) : afSize(a.size)}</span></div><div class="m">${esc(afAgo(a.time))}</div></div></div>`
   }
   function afMd(src) {
     const inl = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\([^)]*\)/g, '<u>$1</u>')
@@ -631,76 +1190,79 @@
     const p = A.prev[a.id]
     let ph
     if (a.url) ph = `<div class="af-lnk" style="padding:26px 0">${afThumb(a)}</div>`
-    else if (a.missing) ph = `<div class="mu" style="padding:30px 12px;text-align:center">The file is no longer in the store.<br>Delete clears it from the list.</div>`
-    else if (!p || p.kind === 'loading') ph = `<div class="mu" style="padding:30px">Loading preview…</div>`
+    else if (a.missing) ph = `<div class="mu" style="padding:30px 12px;text-align:center">${t('art.thumb.missing')}</div>`
+    else if (!p || p.kind === 'loading') ph = `<div class="mu" style="padding:30px">${t('art.loadingPreview')}</div>`
     else if (p.kind === 'image') ph = `<img src="${esc(p.data)}" alt="">`
     else if (p.kind === 'video') ph = `<video src="${esc(p.data)}" controls playsinline></video>`
     else if (p.kind === 'md') ph = `<div class="af-md">${(a.mime === 'text/plain' ? '<pre>' + esc(p.text) + '</pre>' : afMd(p.text))}</div>`
-    else if (p.kind === 'html') ph = `<iframe sandbox="" srcdoc="${esc(p.text)}" title="Page preview"></iframe>`
-    else ph = `<div style="padding:22px 0;text-align:center">${afThumb(a)}<div class="mu" style="margin-top:8px;font-size:12px">No preview for this file. Open it or show it in Finder.</div></div>`
+    else if (p.kind === 'html') ph = `<iframe sandbox="" srcdoc="${esc(p.text)}" title="${esc(t('art.pagePreview'))}"></iframe>`
+    else ph = `<div style="padding:22px 0;text-align:center">${afThumb(a)}<div class="mu" style="margin-top:8px;font-size:12px">${t('art.noPreview')}</div></div>`
     const repo = A.data.repo
-    const link = (kind, n) => repo ? `<a href="https://github.com/${esc(repo)}/${kind}/${n}" target="_blank">${kind === 'pull' ? 'PR #' : 'issue #'}${n}</a>` : (kind === 'pull' ? 'PR #' : 'issue #') + n
+    const linkText = (kind, n) => (kind === 'pull' ? 'PR #' : t('art.link.issue')) + n
+    const link = (kind, n) => repo ? `<a href="https://github.com/${esc(repo)}/${kind}/${n}" target="_blank">${esc(linkText(kind, n))}</a>` : esc(linkText(kind, n))
     const forWhat = [a.pr ? link('pull', a.pr) : '', a.issue ? link('issues', a.issue) : ''].filter(Boolean).join(' · ') || '—'
     const added = new Date(a.time)
-    return `<aside class="af-drawer"><button class="x" data-act="afclose" title="Close (Esc)">✕</button>
+    return `<aside class="af-drawer"><button class="x" data-act="afclose" title="${esc(t('art.close'))}">✕</button>
       <div class="af-ph" style="clear:both">${ph}</div>
       <h2 class="tt">${esc(a.title)}</h2>
-      <span class="af-tagk" style="--c:${AK[a.kind][1]}">${a.kind}${afExt(a) ? ' · ' + esc(afExt(a)) : ''}</span>
-      <div class="af-kv"><span>Made by</span><span><i class="af-dot" style="background:${afBotC(a.bot)}"></i> ${esc(a.bot)}${a.station && a.station !== a.bot && a.station !== 'owner' ? ' · ' + esc(a.station) : ''}</span>
-        <span>For</span><span>${forWhat}</span>
-        <span>Milestone</span><span>${a.milestone ? esc(a.milestone) : '<span class="mu">none</span>'}</span>
-        <span>Added</span><span>${isNaN(added) ? '' : esc(added.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>
-        ${a.url ? `<span>Link</span><span class="mono">${esc(a.url)}</span>` : `<span>Size</span><span class="mono">${afSize(a.size) || '—'}</span><span>File</span><span class="mono">${esc(a.path || '')}</span>`}
-        ${a.note ? `<span>Note</span><span>${esc(a.note)}</span>` : ''}</div>
-      <div class="af-acts"><button class="btn wide" data-act="afgo" ${a.missing ? 'disabled' : ''}>${a.url ? 'Open link' : 'Open'}</button>
-        ${a.url ? `<button class="btn wide" data-act="afcopy">Copy link</button>` : `<button class="btn" data-act="afreveal" ${a.missing ? 'disabled' : ''}>Show in Finder</button><button class="btn" data-act="afcopy" ${a.file ? '' : 'disabled'}>Copy path</button>`}
-        <button class="btn wide danger" data-act="afdel1">Delete</button></div></aside>`
+      <span class="af-tagk" style="--c:${AK[a.kind][1]}">${esc(t('akv.' + a.kind))}${afExt(a) ? ' · ' + esc(afExt(a)) : ''}</span>
+      <div class="af-kv"><span>${t('art.madeBy')}</span><span><i class="af-dot" style="background:${afBotC(a.bot)}"></i> ${esc(a.bot)}${a.station && a.station !== a.bot && a.station !== 'owner' ? ' · ' + esc(kindLabel(a.station)) : ''}</span>
+        <span>${t('art.for')}</span><span>${forWhat}</span>
+        <span>${t('art.milestone')}</span><span>${a.milestone ? esc(milestoneName(a.milestone)) : `<span class="mu">${t('art.none')}</span>`}</span>
+        <span>${t('art.added')}</span><span>${isNaN(added) ? '' : esc(added.toLocaleString(LANG === 'zh' ? 'zh-CN' : undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>
+        ${a.url ? `<span>${t('art.link')}</span><span class="mono">${esc(a.url)}</span>` : `<span>${t('art.size')}</span><span class="mono">${afSize(a.size) || '—'}</span><span>${t('art.file')}</span><span class="mono">${esc(a.path || '')}</span>`}
+        ${a.note ? `<span>${t('art.note')}</span><span>${esc(a.note)}</span>` : ''}</div>
+      <div class="af-acts"><button class="btn wide" data-act="afgo" ${a.missing ? 'disabled' : ''}>${a.url ? t('art.openLink') : t('art.open')}</button>
+        ${a.url ? `<button class="btn wide" data-act="afcopy">${t('art.copyLink')}</button>` : `<button class="btn" data-act="afreveal" ${a.missing ? 'disabled' : ''}>${t('art.showFinder')}</button><button class="btn" data-act="afcopy" ${a.file ? '' : 'disabled'}>${t('art.copyPath')}</button>`}
+        <button class="btn wide danger" data-act="afdel1">${t('art.deleteBtn')}</button></div></aside>`
   }
   function filesView() {
     const v = A.data
     if (!v) {
       if (!A.loading) setTimeout(() => loadArtifacts(false), 0)
-      return `<div class="pn"><div class="bd"><div class="mu">Reading the artifact store…</div><div class="skel"></div></div></div>`
+      return `<div class="pn"><div class="bd"><div class="mu">${t('art.reading')}</div><div class="skel"></div></div></div>`
     }
     const pick = v.projects.length > 1 ? `<select data-act="afproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
-    if (v.missing) return panel('Artifacts' + (v.project ? ' · ' + esc(v.project) : ''), 'var(--tea)', pick + empty('Nothing in the artifact store yet',
-      `<p>Bots add what they make with <code>factory/bin/artifact.sh add &lt;file|url&gt;</code>: release builds, designs, images, reviews, pages and links. The store is <code>.git/factory/artifacts/</code> (the <code>bot-artifacts/1</code> file); Bot Metrics shows it here.</p>`))
+    if (v.missing) return panel(t('view.files') + (v.project ? ' · ' + esc(v.project) : ''), 'var(--tea)', pick + empty(t('art.empty.title'),
+      `<p>${t('art.empty.body')}</p>`))
     const list = afVisible()
     const open = A.open && v.items.find((x) => x.id === A.open)
     const mss = [...new Set(v.items.map((a) => a.milestone || '(no milestone)'))].sort()
     const bots = [...new Set(v.items.map((a) => a.bot))].sort()
     const sel = (act, val, opts, label) => `<select data-act="${act}" class="${val ? 'set' : ''}"><option value="">${label}</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
     const groups = []
-    if (A.sort === 'big') groups.push(['Largest first', list])
+    if (A.sort === 'big') groups.push([t('art.sort.biggest'), list])
     else for (const a of list) { const g = groups[groups.length - 1]; if (g && g[0] === a.day) g[1].push(a); else groups.push([a.day, [a]]) }
     const selSize = A.sel ? v.items.filter((a) => A.sel.has(a.id)).reduce((s, a) => s + (a.path && !a.missing ? a.size : 0), 0) : 0
     const bytes = Object.entries(v.bytes).filter(([, b]) => b > 0)
     const main = `<div class="af-main">
-      <div class="af-top"><span class="sz">${v.total} item${v.total === 1 ? '' : 's'} · ${afSize(v.totalBytes) || '0 B'} on this Mac</span>${pick}<span class="sp" style="flex:1"></span>
-        <label class="af-search">⌕<input id="afq" type="search" placeholder="Search titles, issues, bots…" value="${esc(A.q)}"></label>
-        <button class="btn ${A.sel ? 'on' : ''}" data-act="afselect">${A.sel ? '✓ Selecting' : 'Select'}</button></div>
-      <div class="af-tabs"><button class="af-tab ${A.kind ? '' : 'on'}" style="--c:var(--tx2)" data-act="afkind" data-k="">All <b>${v.total}</b></button>${Object.entries(AK).map(([k, [l, c]]) => `<button class="af-tab ${A.kind === k ? 'on' : ''}" style="--c:${c}" data-act="afkind" data-k="${k}"><i></i>${l} <b>${v.counts[k] || 0}</b></button>`).join('')}</div>
-      <div class="af-filters">${sel('afms', A.ms, mss.map((m) => [m, m]), 'Milestone ▾')}${sel('afbot', A.bot, bots.map((b) => [b, b]), 'Bot ▾')}${sel('afwhen', A.when, [['today', 'Today'], ['week', 'Last 7 days'], ['month', 'Last 30 days']], 'Any time ▾')}
-        ${A.ms || A.bot || A.when || A.q ? '<button class="clr" data-act="afclear">Clear filters</button>' : ''}<span class="sp" style="flex:1"></span>${sel('afsort', A.sort === 'big' ? 'big' : '', [['big', 'Largest first']], 'Newest first ▾')}</div>
-      ${v.totalBytes ? `<div class="af-meter" data-tip="Space used on this Mac, by kind">${bytes.map(([k, b]) => `<i style="width:${(b / v.totalBytes) * 100}%;background:${AK[k][1]}" data-tip="${AK[k][0]}: ${afSize(b)}"></i>`).join('')}</div>
-        <div class="af-legend">${bytes.map(([k, b]) => `<span><i style="background:${AK[k][1]}"></i>${AK[k][0]} ${afSize(b)}</span>`).join('')}</div>` : ''}
-      ${list.length ? groups.map(([d, l]) => `<div class="af-day"><span>${esc(d)}</span><span class="mono">${l.length}</span></div><div class="af-grid">${l.map(afCard).join('')}</div>`).join('') : `<div class="mu" style="padding:30px 4px">Nothing matches. <button class="btn" data-act="afclear">Clear filters</button></div>`}
+      <div class="af-top"><span class="sz">${t(v.total === 1 ? 'art.items.one' : 'art.items.other', { n: v.total, size: afSize(v.totalBytes) || '0 B' })}</span>${pick}<span class="sp" style="flex:1"></span>
+        <label class="af-search">⌕<input id="afq" type="search" placeholder="${t('art.search.ph')}" value="${esc(A.q)}"></label>
+        <button class="btn ${A.sel ? 'on' : ''}" data-act="afselect">${A.sel ? t('art.selecting') : t('art.select')}</button></div>
+      <div class="af-tabs"><button class="af-tab ${A.kind ? '' : 'on'}" style="--c:var(--tx2)" data-act="afkind" data-k="">${t('art.all')} <b>${v.total}</b></button>${Object.entries(AK).map(([k, [l, c]]) => `<button class="af-tab ${A.kind === k ? 'on' : ''}" style="--c:${c}" data-act="afkind" data-k="${k}"><i></i>${t(l)} <b>${v.counts[k] || 0}</b></button>`).join('')}</div>
+      <div class="af-filters">${sel('afms', A.ms, mss.map((m) => [m, milestoneName(m)]), t('art.filter.milestone'))}${sel('afbot', A.bot, bots.map((b) => [b, b]), t('art.filter.bot'))}${sel('afwhen', A.when, [['today', t('art.time.today')], ['week', t('art.time.week')], ['month', t('art.time.month')]], t('art.filter.anytime'))}
+        ${A.ms || A.bot || A.when || A.q ? `<button class="clr" data-act="afclear">${t('art.clear')}</button>` : ''}<span class="sp" style="flex:1"></span>${sel('afsort', A.sort === 'big' ? 'big' : '', [['big', t('art.sort.biggest')]], t('art.sort.newest'))}</div>
+      ${v.totalBytes ? `<div class="af-meter" data-tip="${esc(t('art.meter.tip'))}">${bytes.map(([k, b]) => `<i style="width:${(b / v.totalBytes) * 100}%;background:${AK[k][1]}" data-tip="${esc(t(AK[k][0]))}: ${afSize(b)}"></i>`).join('')}</div>
+        <div class="af-legend">${bytes.map(([k, b]) => `<span><i style="background:${AK[k][1]}"></i>${t(AK[k][0])} ${afSize(b)}</span>`).join('')}</div>` : ''}
+      ${list.length ? groups.map(([d, l]) => `<div class="af-day"><span>${esc(afDayLabel(d))}</span><span class="mono">${l.length}</span></div><div class="af-grid">${l.map(afCard).join('')}</div>`).join('') : `<div class="mu" style="padding:30px 4px">${t('art.noMatch')} <button class="btn" data-act="afclear">${t('art.clear')}</button></div>`}
     </div>`
-    const bar = A.sel ? `<div class="af-selbar"><span><b>${A.sel.size}</b> selected${selSize ? ` · <span class="mono">${afSize(selSize)}</span>` : ''}</span><button class="btn all" data-act="afall">Select all in view</button><button class="btn" data-act="afselect">Cancel</button><button class="btn af-del" data-act="afdel" ${A.sel.size ? '' : 'disabled'}>Delete ${A.sel.size || ''}</button></div>` : ''
+    const bar = A.sel ? `<div class="af-selbar"><span>${t('art.selected', { n: A.sel.size })}${selSize ? ` · <span class="mono">${afSize(selSize)}</span>` : ''}</span><button class="btn all" data-act="afall">${t('art.selectAll')}</button><button class="btn" data-act="afselect">${t('art.cancel')}</button><button class="btn af-del" data-act="afdel" ${A.sel.size ? '' : 'disabled'}>${t('art.delete', { n: A.sel.size || '' })}</button></div>` : ''
     const ids = A.confirm || []
     const cItems = ids.length ? v.items.filter((a) => ids.includes(a.id)) : []
     const cFiles = cItems.filter((a) => a.path && !a.missing), cSize = cFiles.reduce((s, a) => s + a.size, 0)
-    const modal = ids.length ? `<div class="af-modal" data-act="afcancel"><div class="bx" data-act="afstop"><h3>Delete ${ids.length} item${ids.length === 1 ? '' : 's'}?</h3>
-      <p>${cFiles.length ? `${cFiles.length} file${cFiles.length === 1 ? '' : 's'} (${afSize(cSize)}) move${cFiles.length === 1 ? 's' : ''} to the Trash, so you can still get ${cFiles.length === 1 ? 'it' : 'them'} back there.` : ''}${cItems.length > cFiles.length ? ` ${cItems.length - cFiles.length} link${cItems.length - cFiles.length === 1 ? '' : 's'} or missing file${cItems.length - cFiles.length === 1 ? '' : 's'} only leave${cItems.length - cFiles.length === 1 ? 's' : ''} the list.` : ''}</p>
-      <div class="row"><button class="btn" data-act="afcancel">Cancel</button><button class="btn af-del" data-act="afconfirm" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Deleting…' : 'Delete ' + ids.length}</button></div></div></div>` : ''
+    const nLeave = cItems.length - cFiles.length
+    const modalText = (cFiles.length ? t(cFiles.length === 1 ? 'art.modal.trashOne' : 'art.modal.trashOther', { n: cFiles.length, size: afSize(cSize) }) : '') + (nLeave > 0 ? (cFiles.length ? ' ' : '') + t(nLeave === 1 ? 'art.modal.leaveOne' : 'art.modal.leaveOther', { n: nLeave }) : '')
+    const modal = ids.length ? `<div class="af-modal" data-act="afcancel"><div class="bx" data-act="afstop"><h3>${t(ids.length === 1 ? 'art.modal.one' : 'art.modal.other', { n: ids.length })}</h3>
+      <p>${modalText}</p>
+      <div class="row"><button class="btn" data-act="afcancel">${t('art.cancel')}</button><button class="btn af-del" data-act="afconfirm" ${A.busy ? 'disabled' : ''}>${A.busy ? t('art.deleting') : t('art.delete', { n: ids.length })}</button></div></div></div>` : ''
     if (open && !open.url) afPreview(open.id)
     setTimeout(afThumbs, 0)
     return `<div class="af-page ${open ? 'drawn' : ''}">${main}${open ? afDrawer(open) : ''}</div>${bar}${modal}${A.toast ? `<div class="af-toast">${esc(A.toast)}</div>` : ''}`
   }
   async function afCopy(text) {
-    try { await navigator.clipboard.writeText(text); afToast('Copied') } catch {
-      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select()
-      let ok = false; try { ok = document.execCommand('copy') } catch {} t.remove(); afToast(ok ? 'Copied' : text)
+    try { await navigator.clipboard.writeText(text); afToast(t('art.copy.ok')) } catch {
+      const el = document.createElement('textarea'); el.value = text; document.body.appendChild(el); el.select()
+      let ok = false; try { ok = document.execCommand('copy') } catch {} el.remove(); afToast(ok ? t('art.copy.ok') : text)
     }
   }
   async function afDelete() {
@@ -708,13 +1270,13 @@
     if (!ids.length || A.busy) return
     A.busy = true; render()
     try {
-      const r = await call('artifacts.delete', { project: A.project, ids }, 120000)
+      const r = await call('artifacts.delete', { project: A.project, ids, locale: LOCALE }, 120000)
       A.confirm = false
       if (A.sel) A.sel = new Set()
       if (ids.includes(A.open)) A.open = ''
       A.busy = false
       await loadArtifacts(false)
-      afToast(`Deleted ${r.deleted}${r.bytes ? ' · ' + afSize(r.bytes) + ' to the Trash' : ''}${r.failed.length ? ` · ${r.failed.length} could not be deleted` : ''}`)
+      afToast(t('art.toast.deleted', { n: r.deleted }) + (r.bytes ? t('art.toast.trash', { size: afSize(r.bytes) }) : '') + (r.failed.length ? t('art.toast.failed', { n: r.failed.length }) : ''))
     } catch (e) {
       A.busy = false; A.confirm = false; S.err = errText(e); render()
     }
@@ -737,7 +1299,7 @@
     if (a === 'afconfirm') { e.stopPropagation(); afDelete(); return true }
     const it = A.data && A.data.items.find((x) => x.id === A.open)
     if (a === 'afgo' && it) { call('artifacts.open', { project: A.project, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
-    if (a === 'afreveal' && it) { call('artifacts.reveal', { project: A.project, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
+    if (a === 'afreveal' && it) { call('artifacts.reveal', { project: A.project, id: it.id, locale: LOCALE }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
     if (a === 'afcopy' && it) { afCopy(it.url || it.file || it.path); return true }
     return false
   }
@@ -758,7 +1320,7 @@
     render()
     try {
       S.sess = await call('session.get', { id }, 60000)
-      if (!S.sess) S.err = 'That run is no longer in the scanned span.'
+      if (!S.sess) S.err = t('err.runGone')
       S.at = S.sess && S.sess.steps.length ? S.sess.steps.length - 1 : -1
     } catch (e) {
       S.sess = null
@@ -772,19 +1334,21 @@
   // ---------- shell ----------
   function shell() {
     const chips = Object.entries(S.filter).filter(([, v]) => v).map(([k, v]) =>
-      `<span class="chip">${k === 'kind' ? 'Station' : k === 'bot' ? 'Bot' : 'Project'} <b>${esc(v)}</b><button data-act="unfilter" data-k="${k}" title="Clear">✕</button></span>`).join('')
+      `<span class="chip">${k === 'kind' ? t('shell.chip.station') : k === 'bot' ? t('shell.chip.bot') : t('shell.chip.project')} <b>${esc(k === 'kind' ? kindLabel(v) : v)}</b><button data-act="unfilter" data-k="${k}" title="${t('shell.clear')}">✕</button></span>`).join('')
     const busy = S.view === 'canvas' ? C.loading : S.view === 'board' ? B.loading : S.view === 'files' ? A.loading : S.loading || !!(S.data && S.data.scanning)
     const period = S.view === 'board' || S.view === 'files' ? '' : S.view === 'canvas'
-      ? `<div class="seg">${[[6, '6H'], [24, '24H'], [72, '3D'], [168, '7D']].map(([h, l]) => `<button data-act="hours" data-h="${h}" class="${C.hours === h ? 'on' : ''}">${l}</button>`).join('')}</div>`
-      : `<div class="seg">${[[1, '24 Hours'], [7, '7 Days'], [14, '14 Days']].map(([d, l]) => `<button data-act="days" data-d="${d}" class="${S.days === d ? 'on' : ''}">${l}</button>`).join('')}</div>`
-    return `<nav class="rail"><div class="logo">${ICON.logo}</div>${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}" data-tip="${l}">${ICON[k]}</button>`).join('')}</nav>
+      ? `<div class="seg">${[[6, 'period.6h'], [24, 'period.24h'], [72, 'period.3d'], [168, 'period.7d']].map(([h, l]) => `<button data-act="hours" data-h="${h}" class="${C.hours === h ? 'on' : ''}">${t(l)}</button>`).join('')}</div>`
+      : `<div class="seg">${[[1, 'period.1d'], [7, 'period.7days'], [14, 'period.14days']].map(([d, l]) => `<button data-act="days" data-d="${d}" class="${S.days === d ? 'on' : ''}">${t(l)}</button>`).join('')}</div>`
+    const scanPart = S.data && S.data.scan ? (S.data.scan.total != null ? t('shell.scan.part', { done: S.data.scan.files, total: S.data.scan.total }) : t('shell.scan.listing')) : ''
+    const scan = S.data && S.data.scan ? t('shell.scan.stats', { range: `${esc(S.data.from)} – ${esc(S.data.to)}`, n: S.data.scan.files, sec: (S.data.scan.ms / 1000).toFixed(1) }) : t('shell.tokensOnly')
+    return `<nav class="rail"><div class="logo">${ICON.logo}</div>${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}" data-tip="${t(l)}">${ICON[k]}</button>`).join('')}</nav>
       <div class="main">
-        <div class="bar"><div class="title">${VIEWS.find((v) => v[0] === S.view)[1]} <small>Bot Metrics</small></div>${S.view === 'canvas' ? '' : chips}<div class="sp"></div>${period}
-          <button class="ib ${busy ? 'spin' : ''}" data-act="refresh" data-tip="Read the transcripts again (⇧R)">${ICON.refresh}</button></div>
-        <div class="tabs">${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="bar"><div class="title">${t(VIEWS.find((v) => v[0] === S.view)[1])} <small>Bot Metrics</small></div>${S.view === 'canvas' ? '' : chips}<div class="sp"></div>${period}
+          <button class="ib ${busy ? 'spin' : ''}" data-act="refresh" data-tip="${t('shell.refresh.tip')}">${ICON.refresh}</button></div>
+        <div class="tabs">${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}">${t(l)}</button>`).join('')}</div>
         <div class="scroll ${S.anim ? 'anim' : ''}" id="scroll">${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${body()}</div>
-        <div class="foot"><span class="pill">● LOCAL</span><span class="mono">${S.data && S.data.scanning ? `Scanning… ${S.data.scan ? `${S.data.scan.files} of ${S.data.scan.total} transcripts` : 'listing transcripts'}` : S.data && S.data.scan ? `${esc(S.data.from)} – ${esc(S.data.to)} · ${S.data.scan.files} transcripts · ${(S.data.scan.ms / 1000).toFixed(1)}s` : 'tokens only · nothing leaves this machine'}</span>
-          <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>o</kbd>optimize</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>m</kbd>milestones</span><span><kbd>a</kbd>artifacts</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
+        <div class="foot"><span class="pill">${t('shell.local')}</span><span class="mono">${S.data && S.data.scanning ? t('shell.scanning', { part: scanPart }) : scan}</span>
+          <span class="keys-hint"><span><kbd>1-3</kbd>${t('hint.period')}</span><span><kbd>u</kbd>${t('hint.usage')}</span><span><kbd>o</kbd>${t('hint.optimize')}</span><span><kbd>w</kbd>${t('hint.where')}</span><span><kbd>c</kbd>${t('hint.canvas')}</span><span><kbd>m</kbd>${t('hint.milestones')}</span><span><kbd>a</kbd>${t('hint.artifacts')}</span><span><kbd>r</kbd>${t('hint.runs')}</span><span><kbd>p</kbd>${t('hint.prs')}</span><span><kbd>⇧R</kbd>${t('hint.refresh')}</span></span></div>
       </div>`
   }
   function body() {
@@ -793,10 +1357,10 @@
     if (S.view === 'board') return boardView()
     if (S.view === 'files') return filesView()
     if (!d) {
-      if (S.err) return '<button class="btn" data-act="refresh">Try again</button>'
-      return `<div class="pn"><div class="bd"><div class="mu">Reading the bots' transcripts… the first scan takes a few seconds.</div><div class="skel"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:56%"></div></div></div>`
+      if (S.err) return `<button class="btn" data-act="refresh">${t('body.retry')}</button>`
+      return `<div class="pn"><div class="bd"><div class="mu">${t('body.loading')}</div><div class="skel"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:56%"></div></div></div>`
     }
-    if (!d.totals.sessions && S.view !== 'notes') return panel('No runs', 'var(--mu)', empty('No bot runs found', `<p>Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex and omp sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.</p>`))
+    if (!d.totals.sessions && S.view !== 'notes') return panel(t('body.noRuns'), 'var(--mu)', empty(t('body.noRuns.title'), `<p>${t('body.noRuns.body')}</p>`))
     switch (S.view) {
       case 'optimize': return optimizeView(d)
       case 'where': return whereView(d)
@@ -809,23 +1373,23 @@
 
   // ---------- usage ----------
   function usageView(d) {
-    const t = d.totals, w = d.where
+    const tot = d.totals, w = d.where
     const out = (w.cats.find((c) => c.cat === 'Output') || {}).total || 0
-    let h = `<p class="lede">${S.days === 1 ? 'Today' : 'In ' + S.days + ' days'} the bots used <b>${fmt(t.total)}</b> tokens. <b>${p1(100 * w.rereadShare)}</b> of it was re-reading context they already had; new output was <b>${p1(pct(out, w.total))}</b>.</p>`
+    let h = `<p class="lede">${t(S.days === 1 ? 'usage.lede.today' : 'usage.lede.span', { days: S.days, tokens: fmt(tot.total), reread: p1(100 * w.rereadShare), out: p1(pct(out, w.total)) })}</p>`
     h += `<div class="kpis">
-      ${kpi('var(--org)', 'Tokens', fmt(t.total), delta(t.total, d.prev.total))}
-      ${kpi('var(--blu)', 'Calls', int(w.calls), `in ${int(t.sessions)} runs · ${w.sessions ? Math.round(w.calls / w.sessions) : 0}/run`)}
-      ${kpi('var(--grn)', 'Re-read', p1(100 * w.rereadShare), `first read ${fmt(w.total * (1 - w.rereadShare))}`)}
-      ${kpi('var(--pnk)', 'Start-up', fmt(w.startupAvg), 'context per run, every call')}
-      ${kpi('var(--red)', 'No work', fmt(t.noreplyTokens), `${int(t.noreplySessions)} runs ended NO_REPLY`)}
+      ${kpi('var(--org)', t('usage.kpi.tokens'), fmt(tot.total), delta(tot.total, d.prev.total))}
+      ${kpi('var(--blu)', t('usage.kpi.calls'), int(w.calls), t('usage.calls.sub', { runs: int(tot.sessions), per: w.sessions ? Math.round(w.calls / w.sessions) : 0 }))}
+      ${kpi('var(--grn)', t('usage.kpi.reread'), p1(100 * w.rereadShare), t('usage.reread.sub', { n: fmt(w.total * (1 - w.rereadShare)) }))}
+      ${kpi('var(--pnk)', t('usage.kpi.startup'), fmt(w.startupAvg), t('usage.startup.sub'))}
+      ${kpi('var(--red)', t('usage.kpi.nowork'), fmt(tot.noreplyTokens), t('usage.nowork.sub', { n: int(tot.noreplySessions) }))}
     </div>`
-    if (d.budget) h += panel('This week', d.budget.over && !d.budget.early ? 'var(--red)' : 'var(--grn)', budgetBody(d.budget), `${esc(DAYS[d.budget.settings.startDay])} to ${esc(DAYS[(d.budget.settings.startDay + 6) % 7])} · <button class="linkb" style="margin:0" data-act="view" data-v="optimize">change</button>`)
-    h += panel('Usage · timeline', 'var(--grn)', timeline(d), `${S.days === 1 ? 'hourly' : (d.series.step / 3600000) + 'h buckets'}`, true)
-    if (d.limits && d.limits.length) h += panel('Limit hits', 'var(--red)', limitsTable(d.limits), `red: hit · green: reset · new runs = started within 15 min of the reset`)
-    h += panel('Where tokens go', 'var(--tea)', whereTable(w, 7) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="where">All categories and what to change →</button></div>`)
-    h += `<div class="two">${panel('Top bots', 'var(--grn)', botsTable(d))}${panel('Top models', 'var(--pnk)', modelsTable(d))}</div><div class="gap"></div>`
-    h += panel('Top runs', 'var(--red)', runsTable(d.top.slice(0, 8)), 'click to replay')
-    if (w.insights.length) h += panel('Biggest savings', 'var(--yel)', savingsTable(w.insights.slice(0, 4)) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="optimize">Every idea with what to do →</button></div>`)
+    if (d.budget) h += panel(t('budget.title'), d.budget.over && !d.budget.early ? 'var(--red)' : 'var(--grn)', budgetBody(d.budget), `${esc(t('budget.weekRange', { from: dayName(d.budget.settings.startDay), to: dayName(d.budget.settings.startDay + 6) }))} · <button class="linkb" style="margin:0" data-act="view" data-v="optimize">${t('common.change')}</button>`)
+    h += panel(t('timeline.title'), 'var(--grn)', timeline(d), `${S.days === 1 ? t('timeline.hourly') : t('timeline.buckets', { h: d.series.step / 3600000 })}`, true)
+    if (d.limits && d.limits.length) h += panel(t('limits.title'), 'var(--red)', limitsTable(d.limits), t('limits.legend'))
+    h += panel(t('view.where'), 'var(--tea)', whereTable(w, 7) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="where">${t('usage.allCats')}</button></div>`)
+    h += `<div class="two">${panel(t('usage.topBots'), 'var(--grn)', botsTable(d))}${panel(t('usage.topModels'), 'var(--pnk)', modelsTable(d))}</div><div class="gap"></div>`
+    h += panel(t('usage.topRuns'), 'var(--red)', runsTable(d.top.slice(0, 8)), t('usage.clickReplay'))
+    if (w.insights.length) h += panel(t('usage.biggestSavings'), 'var(--yel)', savingsTable(w.insights.slice(0, 4)) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="optimize">${t('usage.allIdeas')}</button></div>`)
     return h
   }
   // ---------- weekly budget ----------
@@ -837,18 +1401,20 @@
   function budBar(spent, forecast, budget) {
     const top = Math.max(spent, forecast, budget, 1)
     const col = forecast > budget ? 'var(--red)' : 'var(--grn)'
-    return `<div class="bud" data-tip="spent ${fmt(spent)} · forecast ${fmt(forecast)} · budget ${fmt(budget)}"><i style="width:${pct(forecast, top)}%;background:${col};opacity:.25"></i><i style="width:${pct(spent, top)}%;background:${col}"></i><b style="left:${pct(budget, top)}%"></b></div>`
+    return `<div class="bud" data-tip="${t('budget.bar.tip', { spent: fmt(spent), forecast: fmt(forecast), budget: fmt(budget) })}"><i style="width:${pct(forecast, top)}%;background:${col};opacity:.25"></i><i style="width:${pct(spent, top)}%;background:${col}"></i><b style="left:${pct(budget, top)}%"></b></div>`
   }
   function budgetBody(b) {
-    const t = b.settings.total
+    const total = b.settings.total
     const gone = p1(100 * b.elapsed)
     let h = ''
-    if (t) {
-      h += `<p class="bigline">Spent <b>${fmt(b.spent)}</b> of ${fmt(t)} with ${gone} of the week gone. ${b.early ? 'It is too early in the week for a forecast.' : `At this pace the week ends at <b style="color:${b.over ? 'var(--red)' : 'var(--grn)'}">${fmt(b.forecast)}</b>${b.over ? `, ${fmt(b.over)} over the budget.` : ', under the budget.'}`}</p>`
-      h += `<div style="padding:0 14px 10px">${budBar(b.spent, b.early ? b.spent : b.forecast, t)}<div class="legend"><span><i class="sw" style="background:var(--grn)"></i>spent</span><span><i class="sw" style="background:var(--grn);opacity:.3"></i>forecast, straight line</span><span><i class="sw" style="background:var(--tx);width:3px"></i>budget</span></div></div>`
+    if (total) {
+      const tail = b.early ? '' : b.over ? t('budget.tail.over', { n: fmt(b.over) }) : t('budget.tail.under')
+      const pace = b.early ? t('budget.early') : t('budget.pace', { color: b.over ? 'var(--red)' : 'var(--grn)', forecast: fmt(b.forecast), tail })
+      h += `<p class="bigline">${t('budget.spent', { spent: fmt(b.spent), total: fmt(total), gone })}${pace}</p>`
+      h += `<div style="padding:0 14px 10px">${budBar(b.spent, b.early ? b.spent : b.forecast, total)}<div class="legend"><span><i class="sw" style="background:var(--grn)"></i>${t('budget.legend.spent')}</span><span><i class="sw" style="background:var(--grn);opacity:.3"></i>${t('budget.legend.forecast')}</span><span><i class="sw" style="background:var(--tx);width:3px"></i>${t('budget.legend.budget')}</span></div></div>`
     }
     if (b.stations.length) {
-      h += `<div class="tbl" style="--cols:minmax(110px,1fr) 70px 80px 80px minmax(90px,1.2fr)"><div class="h"><span>Station</span><span class="num">Spent</span><span class="num">Forecast</span><span class="num">Budget</span><span></span></div>
+      h += `<div class="tbl" style="--cols:minmax(110px,1fr) 70px 80px 80px minmax(90px,1.2fr)"><div class="h"><span>${t('budget.col.station')}</span><span class="num">${t('budget.col.spent')}</span><span class="num">${t('budget.col.forecast')}</span><span class="num">${t('budget.col.budget')}</span><span></span></div>
         ${b.stations.map((x) => `<div class="r"><span style="font-family:var(--sans)">${esc(x.key)}</span><span class="num y">${fmt(x.spent)}</span><span class="num" style="color:${!b.early && x.forecast > x.budget ? 'var(--red)' : 'inherit'}">${b.early ? '–' : fmt(x.forecast)}</span><span class="num">${fmt(x.budget)}</span><span>${budBar(x.spent, b.early ? x.spent : x.forecast, x.budget)}</span></div>`).join('')}</div>`
     }
     return h
@@ -867,9 +1433,12 @@
       pick.push([i, s])
       got += s
     }
-    if (!pick.length) return `<p class="mu" style="margin:0 14px 12px">The week is heading ${fmt(b.over)} over the budget, and no saving idea is large enough to show.</p>`
-    return `<p style="margin:0 14px 6px">The week is heading <b>${fmt(b.over)}</b> over the budget. ${got >= b.over ? `Doing these ${pick.length === 1 ? 'one' : pick.length} for the ${left.toFixed(1)} days left would bring it back under:` : `Even all of these for the ${left.toFixed(1)} days left save about ${fmt(got)}; the rest needs fewer runs:`}</p>
-      <div class="tbl" style="--cols:minmax(200px,1fr) 90px"><div class="h"><span>Idea</span><span class="num">Saves this week ≈</span></div>${pick.map(([i, v]) => `<div class="r"><span style="font-family:var(--sans)">${esc(i.title)}</span><span class="num g" style="font-weight:700">${fmt(v)}</span></div>`).join('')}</div>`
+    if (!pick.length) return `<p class="mu" style="margin:0 14px 12px">${t('budget.noIdea', { n: fmt(b.over) })}</p>`
+    const fix = got >= b.over
+      ? t('budget.fix.enough', { n: pick.length === 1 ? t('budget.fix.one') : pick.length, days: left.toFixed(1) })
+      : t('budget.fix.notEnough', { days: left.toFixed(1), got: fmt(got) })
+    return `<p style="margin:0 14px 6px">${t('budget.heading', { n: fmt(b.over) })}${fix}</p>
+      <div class="tbl" style="--cols:minmax(200px,1fr) 90px"><div class="h"><span>${t('budget.idea.col')}</span><span class="num">${t('budget.idea.save')}</span></div>${pick.map(([i, v]) => `<div class="r"><span style="font-family:var(--sans)">${esc(i.title)}</span><span class="num g" style="font-weight:700">${fmt(v)}</span></div>`).join('')}</div>`
   }
   function budgetPanel(d) {
     const b = d.budget
@@ -880,36 +1449,37 @@
       B2.st = Object.entries(st.stations).map(([k, v]) => k + '=' + tok(v)).join(', ')
     }
     const form = `<form class="bud-form" data-form="budget">
-      <label for="bud-total">Tokens a week</label><input type="text" id="bud-total" placeholder="e.g. 500M, or empty for none" value="${esc(B2.total)}"/>
-      <label for="bud-day">Week starts</label><select id="bud-day">${DAYS.map((n, i) => `<option value="${i}" ${B2.day === i ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <label for="bud-st">Per station</label><input type="text" id="bud-st" placeholder="optional, e.g. Review=150M, QA=80M" value="${esc(B2.st)}"/>
-      <div class="acts"><button class="btn pri" type="submit">Save</button>${b ? '<button class="btn" type="button" data-act="budoff">Turn off</button>' : ''}<span class="mu" style="align-self:center;font-size:12px">${esc(B2.msg)}</span></div></form>`
-    const about = `<p class="mu" style="margin-top:0">Set how many tokens the bots may spend in a week. Usage then shows this week's spend and a straight-line forecast, and this view says which ideas bring the forecast back under it. Pick the day your account's weekly limit resets. Kept in this plugin's storage on this machine.</p>`
-    return panel('Weekly budget', 'var(--org)', (b ? budgetBody(b) + budgetIdeas(d) : '') + `<div class="bd">${about}${form}</div>`, b ? 'this week' : 'off')
+      <label for="bud-total">${t('budget.form.total')}</label><input type="text" id="bud-total" placeholder="${t('budget.form.total.ph')}" value="${esc(B2.total)}"/>
+      <label for="bud-day">${t('budget.form.day')}</label><select id="bud-day">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<option value="${i}" ${B2.day === i ? 'selected' : ''}>${dayName(i)}</option>`).join('')}</select>
+      <label for="bud-st">${t('budget.form.st')}</label><input type="text" id="bud-st" placeholder="${t('budget.form.st.ph')}" value="${esc(B2.st)}"/>
+      <div class="acts"><button class="btn pri" type="submit">${t('common.save')}</button>${b ? `<button class="btn" type="button" data-act="budoff">${t('budget.turnOff')}</button>` : ''}<span class="mu" style="align-self:center;font-size:12px">${esc(B2.msg)}</span></div></form>`
+    const about = `<p class="mu" style="margin-top:0">${t('budget.about')}</p>`
+    return panel(t('budget.title'), 'var(--org)', (b ? budgetBody(b) + budgetIdeas(d) : '') + `<div class="bd">${about}${form}</div>`, b ? t('budget.right.on') : t('budget.right.off'))
   }
   async function saveBudget(off) {
     const total = off ? 0 : B2.total.trim() ? parseTok(B2.total) : 0
     const stations = {}
     if (!off) for (const part of B2.st.split(',').map((x) => x.trim()).filter(Boolean)) {
       const m = /^(.+?)\s*=\s*(.+)$/.exec(part), v = m ? parseTok(m[2]) : NaN
-      if (!m || !(v > 0)) { B2.msg = `Not understood: "${part}". Write Station=150M.`; render(); return }
+      if (!m || !(v > 0)) { B2.msg = t('budget.err.badStation', { part }); render(); return }
       stations[m[1].trim()] = v
     }
-    if (Number.isNaN(total)) { B2.msg = 'Write the budget as a number of tokens, like 500M or 1.5B.'; render(); return }
+    if (Number.isNaN(total)) { B2.msg = t('budget.err.badNumber'); render(); return }
     try {
       await call('budget.set', { total, startDay: B2.day, stations }, 10000)
       B2.total = null
-      B2.msg = off || (!total && !Object.keys(stations).length) ? 'Budget off.' : 'Saved.'
+      B2.msg = off || (!total && !Object.keys(stations).length) ? t('budget.saved.off') : t('budget.saved.ok')
       await load(false)
     } catch (e) { B2.msg = errText(e); render() }
   }
 
-  const LIMIT = { '5h': '5-hour limit', week: 'Weekly limit', model: 'Model limit', limit: 'Limit' }
-  const runsN = (n) => n + (n === 1 ? ' run' : ' runs')
+  const LIMIT = { '5h': 'limit.5h', week: 'limit.week', model: 'limit.model', limit: 'limit.limit' }
+  const limitLabel = (kind) => t(LIMIT[kind] || 'limit.limit')
+  const runsN = (n) => t(n === 1 ? 'runs.one' : 'runs.other', { n })
   function limitsTable(list) {
-    return `<div class="tbl" style="--cols:96px minmax(100px,1fr) minmax(110px,1fr) 96px minmax(110px,1fr) minmax(110px,1fr);--ncols:84px minmax(80px,1fr) minmax(90px,1fr) minmax(90px,1fr)"><div class="h"><span>Hit</span><span>Limit</span><span>Stopped (spent before)</span><span class="hide-n">Reset</span><span>Resumed after it</span><span class="hide-n">New runs</span></div>
-      ${list.map((g) => `<div class="r"><span class="s">${esc(dt(g.at))}</span><span style="font-family:var(--sans)">${esc(LIMIT[g.kind] || g.kind)}</span><span>${runsN(g.runs)} · <b>${fmt(g.before)}</b></span>
-        <span class="s hide-n" ${g.resetSeen ? 'data-tip="No reset time recorded: the first resumed call"' : ''}>${g.reset ? esc(dt(g.reset)) + (g.resetSeen ? ' ~' : '') : '–'}</span>
+    return `<div class="tbl" style="--cols:96px minmax(100px,1fr) minmax(110px,1fr) 96px minmax(110px,1fr) minmax(110px,1fr);--ncols:84px minmax(80px,1fr) minmax(90px,1fr) minmax(90px,1fr)"><div class="h"><span>${t('limits.col.hit')}</span><span>${t('limits.col.limit')}</span><span>${t('limits.col.stopped')}</span><span class="hide-n">${t('limits.col.reset')}</span><span>${t('limits.col.resumed')}</span><span class="hide-n">${t('limits.col.new')}</span></div>
+      ${list.map((g) => `<div class="r"><span class="s">${esc(dt(g.at))}</span><span style="font-family:var(--sans)">${esc(limitLabel(g.kind))}</span><span>${runsN(g.runs)} · <b>${fmt(g.before)}</b></span>
+        <span class="s hide-n" ${g.resetSeen ? `data-tip="${esc(t('limits.noReset.tip'))}"` : ''}>${g.reset ? esc(dt(g.reset)) + (g.resetSeen ? ' ~' : '') : '–'}</span>
         <span style="${g.after ? 'color:var(--red)' : ''}">${runsN(g.resumed)} · <b>${fmt(g.after)}</b></span><span class="hide-n">${runsN(g.woke)} · ${fmt(g.wokeTokens)}</span></div>`).join('')}</div>`
   }
   const kpi = (c, l, v, s) => `<div class="kpi" style="--c:${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`
@@ -930,23 +1500,23 @@
     }
     const bw = Math.max(2, (W / n) * 0.5)
     const bars = s.calls.map((v, i) => v ? `<rect x="${x(i) - bw / 2}" y="${H - (26 * v) / cmax}" width="${bw}" height="${(26 * v) / cmax}" rx="1.5" fill="var(--tea)" opacity=".75"/>` : '').join('')
-    const hits = s.tokens.map((v, i) => `<rect x="${x(i) - W / n / 2}" y="0" width="${W / n}" height="${H}" fill="transparent" data-tip="${esc(dt(s.from + i * s.step))}\n${fmt(v)} tokens · ${int(s.calls[i])} calls"/>`).join('')
+    const hits = s.tokens.map((v, i) => `<rect x="${x(i) - W / n / 2}" y="0" width="${W / n}" height="${H}" fill="transparent" data-tip="${esc(t('timeline.hit.tip', { dt: dt(s.from + i * s.step), tokens: fmt(v), calls: int(s.calls[i]) }))}"/>`).join('')
     const marks = d.markers.map((m) => {
-      const t = new Date(m.day + 'T12:00:00').getTime()
-      if (t < s.from || t > s.from + n * s.step) return ''
-      const xi = ((t - s.from) / (n * s.step)) * W
+      const dayMs = new Date(m.day + 'T12:00:00').getTime()
+      if (dayMs < s.from || dayMs > s.from + n * s.step) return ''
+      const xi = ((dayMs - s.from) / (n * s.step)) * W
       const fac = m.src === 'factory'
-      return `<line x1="${xi}" x2="${xi}" y1="0" y2="${base}" stroke="${fac ? 'var(--tea)' : 'var(--vio)'}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><rect x="${xi - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${fac ? 'Factory change' : 'Note'} ${esc(m.day)}\n${esc(m.label)}"/>`
+      return `<line x1="${xi}" x2="${xi}" y1="0" y2="${base}" stroke="${fac ? 'var(--tea)' : 'var(--vio)'}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><rect x="${xi - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${t(fac ? 'timeline.factory' : 'timeline.note')} ${esc(m.day)}\n${esc(m.label)}"/>`
     }).join('')
     const xOf = (t) => (t < s.from || t > s.from + n * s.step ? null : ((t - s.from) / (n * s.step)) * W)
     const lims = (d.limits || []).map((g) => {
       const xa = xOf(g.at), xr = g.reset ? xOf(g.reset) : null
-      return (xa == null ? '' : `<line x1="${xa}" x2="${xa}" y1="0" y2="${base}" stroke="var(--red)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><rect x="${xa - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${esc(LIMIT[g.kind] || 'Limit')} hit ${esc(dt(g.at))}\n${g.runs} runs stopped"/>`) +
-        (xr == null ? '' : `<line x1="${xr}" x2="${xr}" y1="0" y2="${base}" stroke="var(--grn)" stroke-width="1.5" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/><rect x="${xr - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${esc(LIMIT[g.kind] || 'Limit')} reset ${esc(dt(g.reset))}\n${g.resumed} resumed (${fmt(g.after)}) · ${g.woke} new runs (${fmt(g.wokeTokens)})"/>`)
+      return (xa == null ? '' : `<line x1="${xa}" x2="${xa}" y1="0" y2="${base}" stroke="var(--red)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><rect x="${xa - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${esc(t('timeline.limitHit.tip', { limit: limitLabel(g.kind), dt: dt(g.at), n: g.runs }))}"/>`) +
+        (xr == null ? '' : `<line x1="${xr}" x2="${xr}" y1="0" y2="${base}" stroke="var(--grn)" stroke-width="1.5" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/><rect x="${xr - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="${esc(t('timeline.limitReset.tip', { limit: limitLabel(g.kind), dt: dt(g.reset), resumed: g.resumed, after: fmt(g.after), woke: g.woke, wokeTokens: fmt(g.wokeTokens) }))}"/>`)
     }).join('')
     const peak = s.tokens.indexOf(max)
     const totCalls = s.calls.reduce((a, b) => a + b, 0)
-    const lab = (i) => esc(S.days === 1 ? hm(s.from + i * s.step) : dt(s.from + i * s.step).slice(0, 5))
+    const lab = (i) => esc(S.days === 1 ? hm(s.from + i * s.step) : dtDay(s.from + i * s.step))
     return `<div class="tl"><div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
         <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--grn)" stop-opacity=".35"/><stop offset="1" stop-color="var(--grn)" stop-opacity="0"/></linearGradient></defs>
         <line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
@@ -954,12 +1524,12 @@
         <path d="${line}" fill="none" stroke="var(--grn)" stroke-width="2" vector-effect="non-scaling-stroke"/>${bars}${marks}${lims}${hits}</svg>
         <div class="axis"><span>${lab(0)}</span><span>${lab(Math.floor(n / 3))}</span><span>${lab(Math.floor((2 * n) / 3))}</span><span>${lab(n - 1)}</span></div></div>
       <div class="stats">
-        <div><div class="l">Peak</div><div class="v">${fmt(max)}</div><div class="mu mono" style="font-size:10.5px">${esc(dt(s.from + peak * s.step))}</div></div>
-        <div><div class="l">Calls</div><div class="v w">${int(totCalls)}</div></div>
-        <div><div class="l">Last ${S.days === 1 ? 'hour' : 'bucket'}</div><div class="v">${fmt(s.tokens[n - 1])}</div></div>
-        <div><div class="l">Seen</div><div class="v w">${ago(s.lastCall)}</div></div>
-        <div><div class="l">Live now</div><div class="v ${s.live ? '' : 'w'}" style="${s.live ? 'color:var(--grn)' : ''}">${s.live ? s.live + ' running' : 'idle'}</div></div>
-        <div><div class="l">Per call</div><div class="v w">${fmt(d.where.total / Math.max(1, d.where.calls))}</div></div>
+        <div><div class="l">${t('timeline.stat.peak')}</div><div class="v">${fmt(max)}</div><div class="mu mono" style="font-size:10.5px">${esc(dt(s.from + peak * s.step))}</div></div>
+        <div><div class="l">${t('timeline.stat.calls')}</div><div class="v w">${int(totCalls)}</div></div>
+        <div><div class="l">${S.days === 1 ? t('timeline.stat.lastHour') : t('timeline.stat.lastBucket')}</div><div class="v">${fmt(s.tokens[n - 1])}</div></div>
+        <div><div class="l">${t('timeline.stat.seen')}</div><div class="v w">${ago(s.lastCall)}</div></div>
+        <div><div class="l">${t('timeline.stat.live')}</div><div class="v ${s.live ? '' : 'w'}" style="${s.live ? 'color:var(--grn)' : ''}">${s.live ? t('timeline.stat.running', { n: s.live }) : t('timeline.stat.idle')}</div></div>
+        <div><div class="l">${t('timeline.stat.perCall')}</div><div class="v w">${fmt(d.where.total / Math.max(1, d.where.calls))}</div></div>
       </div></div>`
   }
 
@@ -968,72 +1538,74 @@
     const tiny = cats.filter((c) => c.total < w.total * 0.001)
     if (!limit && !S.small) cats = cats.filter((c) => !tiny.includes(c))
     if (limit) cats = cats.slice(0, limit)
-    let h = `<div class="tbl" style="--cols:minmax(150px,1.3fr) minmax(110px,1.6fr) minmax(70px,1fr) 76px 58px 54px;--ncols:minmax(120px,1.3fr) minmax(50px,1fr) 60px 48px"><div class="h"><span>Kind</span><span>Top items</span><span class="hide-n">Used</span><span class="num">Tokens</span><span class="num">Share</span><span class="num hide-n">Paid ×</span></div>`
+    let h = `<div class="tbl" style="--cols:minmax(150px,1.3fr) minmax(110px,1.6fr) minmax(70px,1fr) 76px 58px 54px;--ncols:minmax(120px,1.3fr) minmax(50px,1fr) 60px 48px"><div class="h"><span>${t('where.col.kind')}</span><span>${t('where.col.top')}</span><span class="hide-n">${t('where.col.used')}</span><span class="num">${t('where.col.tokens')}</span><span class="num">${t('where.col.share')}</span><span class="num hide-n">${t('where.col.paid')}</span></div>`
     for (const c of cats) {
       const open = !!S.open[c.cat]
       const times = c.fresh ? c.total / c.fresh : 0
-      const seg = c.keys.slice(0, 8).map((k, i) => `<i style="width:${pct(k.total, c.total)}%;background:${cc(c.cat)};opacity:${1 - i * 0.1}" data-tip="${esc(k.key)}\n${fmt(k.total)}"></i>`).join('')
+      const seg = c.keys.slice(0, 8).map((k, i) => `<i style="width:${pct(k.total, c.total)}%;background:${cc(c.cat)};opacity:${1 - i * 0.1}" data-tip="${esc(keyLabel(k.key))}\n${fmt(k.total)}"></i>`).join('')
+      const about = ABOUT[c.cat] ? t('about.' + c.cat) : catLabel(c.cat)
       h += `<div class="r click ${open ? 'open' : ''}" data-act="toggle" data-c="${esc(c.cat)}" style="--w:${pct(c.total, w.total)}%">
-        <span class="kind" data-tip="${esc(ABOUT[c.cat] || c.cat)}"><span class="chev">▶</span><i class="sw" style="background:${cc(c.cat)}"></i>${esc(c.cat)}</span>
-        <span class="s">${esc(c.keys.slice(0, 3).map((k) => (k.key === 'context' || k.key === 'summary' ? '—' : k.key)).join(' · '))}</span>
+        <span class="kind" data-tip="${esc(about)}"><span class="chev">▶</span><i class="sw" style="background:${cc(c.cat)}"></i>${esc(catLabel(c.cat))}</span>
+        <span class="s">${esc(c.keys.slice(0, 3).map((k) => (k.key === 'context' || k.key === 'summary' ? '—' : keyLabel(k.key))).join(' · '))}</span>
         <span class="hide-n"><span class="segbar">${seg}</span></span>
         <span class="num y">${fmt(c.total)}</span><span class="num">${p1(pct(c.total, w.total))}</span><span class="num s hide-n">${c.cat === 'Output' || !times ? '–' : (times >= 10 ? Math.round(times) : times.toFixed(1)) + '×'}</span></div>`
       if (open) for (const k of c.keys) {
         const kt = k.fresh ? k.total / k.fresh : 0
-        h += `<div class="r sub-r" style="--w:${pct(k.total, w.total)}%"><span>${esc(k.key)}</span><span class="s">first read ${fmt(k.fresh)}</span><span class="hide-n"></span>
+        h += `<div class="r sub-r" style="--w:${pct(k.total, w.total)}%"><span>${esc(keyLabel(k.key))}</span><span class="s">${t('where.firstRead', { n: fmt(k.fresh) })}</span><span class="hide-n"></span>
           <span class="num y">${fmt(k.total)}</span><span class="num">${p1(pct(k.total, w.total))}</span><span class="num s hide-n">${kt ? (kt >= 10 ? Math.round(kt) : kt.toFixed(1)) + '×' : '–'}</span></div>`
       }
     }
-    if (!limit && tiny.length) h += `<div class="r click" data-act="small"><span class="mu" style="font-family:var(--sans)">${S.small ? 'Hide' : 'Show'} ${tiny.length} small categories (${fmt(tiny.reduce((a, c) => a + c.total, 0))})</span></div>`
+    if (!limit && tiny.length) h += `<div class="r click" data-act="small"><span class="mu" style="font-family:var(--sans)">${t(S.small ? 'where.small.hide' : 'where.small.show', { n: tiny.length, tokens: fmt(tiny.reduce((a, c) => a + c.total, 0)) })}</span></div>`
     return h + '</div>'
   }
 
   function botsTable(d) {
     const m = Math.max(...d.byBot.map((g) => g.total), 1)
     const su = new Map(d.where.startupByBot.map((b) => [b.key, b.avg]))
-    return `<div class="tbl" style="--cols:minmax(80px,1fr) 70px 64px 44px 64px"><div class="h"><span>Bot</span><span class="num">Tokens</span><span class="num">Avg/run</span><span class="num">Runs</span><span class="num">Start-up</span></div>
-      ${d.byBot.slice(0, 9).map((g) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%" data-tip="${esc(g.key)}: ${g.noreply} of ${g.sessions} runs found no work (${fmt(g.noreplyTokens)})\nclick to see only this bot">
+    return `<div class="tbl" style="--cols:minmax(80px,1fr) 70px 64px 44px 64px"><div class="h"><span>${t('bots.col.bot')}</span><span class="num">${t('bots.col.tokens')}</span><span class="num">${t('bots.col.avg')}</span><span class="num">${t('bots.col.runs')}</span><span class="num">${t('bots.col.startup')}</span></div>
+      ${d.byBot.slice(0, 9).map((g) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%" data-tip="${esc(t('bots.tip', { bot: g.key, noreply: g.noreply, sessions: g.sessions, tokens: fmt(g.noreplyTokens) }))}">
         <span style="display:flex;align-items:center;font-family:var(--sans);font-weight:600"><i class="sw" style="background:${botColor(g.key)};border-radius:50%"></i>${esc(g.key)}</span><span class="num y">${fmt(g.total)}</span><span class="num y">${fmt(g.avg)}</span><span class="num">${g.sessions}</span><span class="num s">${su.has(g.key) ? fmt(su.get(g.key)) : '–'}</span></div>`).join('')}</div>`
   }
   function modelsTable(d) {
     const m = Math.max(...d.byModel.map((g) => g.total), 1)
-    return `<div class="tbl" style="--cols:minmax(110px,1fr) 70px 60px 56px"><div class="h"><span>Model</span><span class="num">Tokens</span><span class="num">Output</span><span class="num">Calls</span></div>
+    return `<div class="tbl" style="--cols:minmax(110px,1fr) 70px 60px 56px"><div class="h"><span>${t('models.col.model')}</span><span class="num">${t('models.col.tokens')}</span><span class="num">${t('models.col.output')}</span><span class="num">${t('models.col.calls')}</span></div>
       ${d.byModel.slice(0, 9).map((g) => `<div class="r" style="--w:${pct(g.total, m)}%"><span>${esc(g.key)}</span><span class="num y">${fmt(g.total)}</span><span class="num">${fmt(g.out)}</span><span class="num">${int(g.calls)}</span></div>`).join('')}</div>`
   }
   function runsTable(top) {
-    const m = Math.max(...top.map((t) => t.total), 1)
-    return `<div class="tbl" style="--cols:96px minmax(140px,1.4fr) minmax(90px,1fr) 52px 70px;--ncols:84px minmax(90px,1fr) 40px 58px"><div class="h"><span>Started</span><span>Bot · station</span><span class="hide-n">Where it went</span><span class="num">Calls</span><span class="num">Tokens</span></div>
-      ${top.map((t) => `<div class="r click" data-act="session" data-id="${esc(t.id)}" style="--w:${pct(t.total, m)}%">
-        <span class="s">${esc(dt(t.start))}</span><span style="font-family:var(--sans)"><b>${esc(t.bot)}</b> · ${esc(t.kind)}${t.pr ? `<span class="tag">#${t.pr}</span>` : ''}${t.noreply ? '<span class="tag warn">no work</span>' : ''}</span>
-        <span class="hide-n">${stack(t.cats, 10)}</span><span class="num">${int(t.calls)}</span><span class="num y">${fmt(t.total)}</span></div>`).join('')}</div>`
+    const m = Math.max(...top.map((r) => r.total), 1)
+    const noWork = t('runs.noWork')
+    return `<div class="tbl" style="--cols:96px minmax(140px,1.4fr) minmax(90px,1fr) 52px 70px;--ncols:84px minmax(90px,1fr) 40px 58px"><div class="h"><span>${t('runs.col.started')}</span><span>${t('runs.col.botStation')}</span><span class="hide-n">${t('runs.col.where')}</span><span class="num">${t('runs.col.calls')}</span><span class="num">${t('runs.col.tokens')}</span></div>
+      ${top.map((r) => `<div class="r click" data-act="session" data-id="${esc(r.id)}" style="--w:${pct(r.total, m)}%">
+        <span class="s">${esc(dt(r.start))}</span><span style="font-family:var(--sans)"><b>${esc(r.bot)}</b> · ${esc(kindLabel(r.kind))}${r.pr ? `<span class="tag">#${r.pr}</span>` : ''}${r.noreply ? `<span class="tag warn">${esc(noWork)}</span>` : ''}</span>
+        <span class="hide-n">${stack(r.cats, 10)}</span><span class="num">${int(r.calls)}</span><span class="num y">${fmt(r.total)}</span></div>`).join('')}</div>`
   }
   function savingsTable(list) {
-    return `<div class="tbl" style="--cols:minmax(200px,1fr) 66px 76px"><div class="h"><span>Change</span><span class="num">Now</span><span class="num">Save ≈</span></div>
+    return `<div class="tbl" style="--cols:minmax(200px,1fr) 66px 76px"><div class="h"><span>${t('savings.col.change')}</span><span class="num">${t('savings.col.now')}</span><span class="num">${t('savings.col.save')}</span></div>
       ${list.map((i) => `<div class="r wrap click" data-act="view" data-v="optimize" style="--w:${pct(i.save, list[0].save) * 0.6}%">
         <span><span class="kind" style="color:var(--tx)"><i class="sw" style="background:${cc(i.cat)}"></i>${esc(i.title)}</span><div class="sub">${esc(i.detail)}</div></span>
         <span class="num">${fmt(i.now)}</span><span class="num g" style="font-weight:700">${fmt(i.save)}</span></div>`).join('')}</div>`
   }
 
   // ---------- optimize ----------
-  const EFF = { quick: ['Quick fix', 'var(--grn)'], medium: ['Some work', 'var(--yel)'], bigger: ['Bigger change', 'var(--org)'] }
+  const EFF = { quick: ['eff.quick', 'var(--grn)'], medium: ['eff.medium', 'var(--yel)'], bigger: ['eff.bigger', 'var(--org)'] }
   function optimizeView(d) {
     const w = d.where, ins = w.insights
-    if (!ins.length) return panel('Optimize', 'var(--grn)', empty('Nothing big to cut', '<p>No saving idea is worth more than 0.3% of the tokens in this span.</p>')) + budgetPanel(d)
+    if (!ins.length) return panel(t('view.optimize'), 'var(--grn)', empty(t('opt.empty.title'), `<p>${t('opt.empty.body')}</p>`)) + budgetPanel(d)
     const save = ins.reduce((a, i) => a + i.save, 0)
     const quick = ins.filter((i) => i.effort === 'quick').reduce((a, i) => a + i.save, 0)
-    const span = S.days === 1 ? 'today' : 'in ' + S.days + ' days'
+    const span = S.days === 1 ? t('span.today') : t('span.days', { days: S.days })
     // Ideas overlap (a long run also has a big start-up), so the total is capped and called rough.
     const cap = Math.min(save, w.total * 0.8)
     let h = `<div class="kpis">
-      ${kpi('var(--grn)', 'Could save', fmt(cap), `≈ ${p1(pct(cap, w.total))} of ${fmt(w.total)} ${span}`)}
-      ${kpi('var(--tea)', 'Quick fixes', fmt(Math.min(quick, cap)), `${ins.filter((i) => i.effort === 'quick').length} ideas, mostly settings and prompts`)}
-      ${kpi('var(--yel)', 'Biggest idea', fmt(ins[0].save), esc(ins[0].title))}
-      ${kpi('var(--blu)', 'Ideas', String(ins.length), 'ranked by tokens saved')}
+      ${kpi('var(--grn)', t('opt.kpi.save'), fmt(cap), t('opt.kpi.save.sub', { pct: p1(pct(cap, w.total)), total: fmt(w.total), span }))}
+      ${kpi('var(--tea)', t('opt.kpi.quick'), fmt(Math.min(quick, cap)), t('opt.kpi.quick.sub', { n: ins.filter((i) => i.effort === 'quick').length }))}
+      ${kpi('var(--yel)', t('opt.kpi.biggest'), fmt(ins[0].save), esc(ins[0].title))}
+      ${kpi('var(--blu)', t('opt.kpi.ideas'), String(ins.length), t('opt.kpi.ideas.sub'))}
     </div>`
-    const gauge = ins.map((i) => `<i style="width:${pct(i.save, w.total)}%;background:${EFF[i.effort || 'medium'][1]};opacity:${0.95 - ins.indexOf(i) * 0.06}" data-tip="${esc(i.title)}\nsaves ≈ ${fmt(i.save)}"></i>`).join('')
-    h += panel('Where the savings are', 'var(--grn)', `<p class="bigline">Doing all of these would cut roughly <b>${fmt(cap)}</b> tokens ${span}. Start with the quick fixes: they are settings, prompts and small scripts.</p>
+    const gauge = ins.map((i) => `<i style="width:${pct(i.save, w.total)}%;background:${EFF[i.effort || 'medium'][1]};opacity:${0.95 - ins.indexOf(i) * 0.06}" data-tip="${esc(t('opt.gauge.tip', { title: i.title, n: fmt(i.save) }))}"></i>`).join('')
+    h += panel(t('opt.panel.title'), 'var(--grn)', `<p class="bigline">${t('opt.panel.body', { cap: fmt(cap), span })}</p>
       <div class="gauge">${gauge}<i style="flex:1;background:transparent"></i></div>
-      <div class="legend"><span><i class="sw" style="background:var(--grn)"></i>Quick fix</span><span><i class="sw" style="background:var(--yel)"></i>Some work</span><span><i class="sw" style="background:var(--org)"></i>Bigger change</span><span class="mu">bar = all tokens ${span}</span></div>`, 'rough estimates · ideas overlap', true)
+      <div class="legend"><span><i class="sw" style="background:var(--grn)"></i>${t('eff.quick')}</span><span><i class="sw" style="background:var(--yel)"></i>${t('eff.medium')}</span><span><i class="sw" style="background:var(--org)"></i>${t('eff.bigger')}</span><span class="mu">${t('opt.legend.bar', { span })}</span></div>`, t('opt.panel.right'), true)
     h += `<div class="ideas">${ins.map((i, n) => ideaCard(i, n, w.total)).join('')}</div>`
     h += budgetPanel(d)
     h += didItWork(d)
@@ -1041,15 +1613,15 @@
   }
   function ideaCard(i, n, tot) {
     const [lab, col] = EFF[i.effort || 'medium']
-    const bots = (i.bots || []).slice(0, 4).map(([b, v]) => `<span class="who" data-act="filter" data-k="bot" data-v="${esc(b)}" data-tip="${esc(b)} pays ${fmt(v)} of this\nclick to see only ${esc(b)}"><i style="background:${botColor(b)}">${esc(initials(b))}</i>${esc(b)} <b>${fmt(v)}</b></span>`).join('')
-    const sts = (i.stations || []).slice(0, 3).map(([k, v]) => `<span class="who st" data-act="filter" data-k="kind" data-v="${esc(k)}" data-tip="station ${esc(k)}: ${fmt(v)}">${esc(k)} <b>${fmt(v)}</b></span>`).join('')
+    const bots = (i.bots || []).slice(0, 4).map(([b, v]) => `<span class="who" data-act="filter" data-k="bot" data-v="${esc(b)}" data-tip="${esc(t('opt.who.tip', { bot: b, n: fmt(v) }))}"><i style="background:${botColor(b)}">${esc(initials(b))}</i>${esc(b)} <b>${fmt(v)}</b></span>`).join('')
+    const sts = (i.stations || []).slice(0, 3).map(([k, v]) => `<span class="who st" data-act="filter" data-k="kind" data-v="${esc(k)}" data-tip="${esc(t('opt.station.tip', { k: kindLabel(k), n: fmt(v) }))}">${esc(kindLabel(k))} <b>${fmt(v)}</b></span>`).join('')
     const see = i.id === 'noreply' || i.id === 'long' || i.id === 'cold' ? `data-act="view" data-v="runs"` : i.id === 'limit' ? `data-act="view" data-v="usage"` : i.cat ? `data-act="gocat" data-c="${esc(i.cat)}"` : ''
     return `<article class="idea" style="--c:${col}">
-      <div class="top"><span class="rank">${String(n + 1).padStart(2, '0')}</span><h3>${esc(i.title)}<div style="margin-top:6px"><span class="eff" style="color:${col}">${lab}</span></div></h3>
-        <div class="save"><b>−${fmt(i.save)}</b><span>of ${fmt(i.now)} now · ${p1(pct(i.save, tot))}</span></div></div>
+      <div class="top"><span class="rank">${String(n + 1).padStart(2, '0')}</span><h3>${esc(i.title)}<div style="margin-top:6px"><span class="eff" style="color:${col}">${t(lab)}</span></div></h3>
+        <div class="save"><b>−${fmt(i.save)}</b><span>${t('opt.save.sub', { now: fmt(i.now), pct: p1(pct(i.save, tot)) })}</span></div></div>
       <p>${esc(i.detail)}</p>
       ${i.steps && i.steps.length ? `<ol>${i.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
-      <div class="meta">${bots}${sts}${see ? `<button class="linkb" ${see}>See the tokens →</button>` : ''}</div></article>`
+      <div class="meta">${bots}${sts}${see ? `<button class="linkb" ${see}>${t('opt.seeTokens')}</button>` : ''}</div></article>`
   }
   function didItWork(d) {
     const days = new Map(d.byDay.map((g) => [g.key, g]))
@@ -1062,12 +1634,13 @@
       const before = per(dayAdd(m.day, -3), 3), after = per(m.day, 3)
       const early = dayAdd(m.day, 1) > d.to
       const ch = before && after && !early ? pct(after - before, before) : null
-      return `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${m.src === 'factory' ? '<span class="tag">factory</span> ' : ''}${esc(m.label)}</span><span class="num">${before == null ? '–' : fmt(before)}</span><span class="num">${after == null ? '–' : fmt(after)}</span>
-        <span class="num" style="font-weight:700;color:${ch == null ? 'var(--mu)' : ch < 0 ? 'var(--grn)' : 'var(--red)'}">${early ? 'too early' : ch == null ? 'not enough days' : (ch < 0 ? '▼ ' : '▲ ') + Math.abs(ch).toFixed(0) + '%'}</span></div>`
+      return `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${m.src === 'factory' ? `<span class="tag">${t('did.factory')}</span> ` : ''}${esc(m.label)}</span><span class="num">${before == null ? '–' : fmt(before)}</span><span class="num">${after == null ? '–' : fmt(after)}</span>
+        <span class="num" style="font-weight:700;color:${ch == null ? 'var(--mu)' : ch < 0 ? 'var(--grn)' : 'var(--red)'}">${early ? t('did.tooEarly') : ch == null ? t('did.notEnough') : (ch < 0 ? '▼ ' : '▲ ') + Math.abs(ch).toFixed(0) + '%'}</span></div>`
     }).join('')
-    return panel('Did it work?', 'var(--vio)', d.markers.length
-      ? `<div class="tbl" style="--cols:96px minmax(140px,1fr) 80px 80px 120px;--ncols:84px minmax(90px,1fr) 60px 60px 90px"><div class="h"><span>Day</span><span>Change</span><span class="num">Before</span><span class="num">After</span><span class="num">Per run</span></div>${rows}</div>`
-      : `<div class="bd"><p class="mu" style="margin:0">When you make one of these changes, add a line in <button class="linkb" style="margin:0" data-act="view" data-v="notes">Notes</button>. This table then compares tokens per run in the 3 days before and after it.</p></div>`, 'tokens per run, 3 days before vs. 3 days from the change')
+    const notesLink = `<button class="linkb" style="margin:0" data-act="view" data-v="notes">${t('did.empty.notesLink')}</button>`
+    return panel(t('did.title'), 'var(--vio)', d.markers.length
+      ? `<div class="tbl" style="--cols:96px minmax(140px,1fr) 80px 80px 120px;--ncols:84px minmax(90px,1fr) 60px 60px 90px"><div class="h"><span>${t('did.col.day')}</span><span>${t('did.col.change')}</span><span class="num">${t('did.col.before')}</span><span class="num">${t('did.col.after')}</span><span class="num">${t('did.col.perRun')}</span></div>${rows}</div>`
+      : `<div class="bd"><p class="mu" style="margin:0">${t('did.empty', { notes: notesLink })}</p></div>`, t('did.right'))
   }
   function dayAdd(day, k) {
     const t = new Date(day + 'T12:00:00')
@@ -1078,21 +1651,22 @@
   // ---------- where ----------
   function whereView(d) {
     const w = d.where
-    let h = panel('Context make-up', 'var(--blu)', `${stack(Object.fromEntries(w.cats.map((c) => [c.cat, c.total])), 20)}
-      <div class="legend">${w.cats.filter((c) => c.total > w.total * 0.002).map((c) => `<span data-act="toggle" data-c="${esc(c.cat)}"><i class="sw" style="background:${cc(c.cat)}"></i>${esc(c.cat)}<b>${p1(pct(c.total, w.total))}</b></span>`).join('')}</div>`, `${fmt(w.total)} tokens · ${int(w.calls)} calls`, true)
-    h += panel('By category', 'var(--tea)', whereTable(w, 0), 'click a row to see what it holds · Paid × = total ÷ first read')
-    if (w.cold && w.cold.calls) h += panel('Cold resumes', 'var(--blu)', `<p class="bigline"><b>${int(w.cold.calls)}</b> calls in ${int(w.cold.runs)} runs came back after a pause longer than the prompt cache lives (the middle one ${gap(w.cold.gapMedianMs)}) and wrote <b>${fmt(w.cold.tokens)}</b> of context they already had to the cache again, ${p1(pct(w.cold.tokens, w.total))} of all tokens.</p>
-      <p class="mu" style="margin:0 14px 12px;font-size:12px">These tokens are already counted in the categories above; a pause only changes how they are billed: as cache writes instead of cheap cache reads. Replay marks these calls in blue. <button class="linkb" style="margin:0" data-act="view" data-v="runs">See the runs →</button></p>`, 'a pause past the cache lifetime, then most of the context written again')
-    if (w.insights.length) h += panel('What to change', 'var(--yel)', savingsTable(w.insights), 'rough estimates, to rank where to look')
+    const coldLink = `<button class="linkb" style="margin:0" data-act="view" data-v="runs">${t('where.cold.link')}</button>`
+    let h = panel(t('where.makeup'), 'var(--blu)', `${stack(Object.fromEntries(w.cats.map((c) => [c.cat, c.total])), 20)}
+      <div class="legend">${w.cats.filter((c) => c.total > w.total * 0.002).map((c) => `<span data-act="toggle" data-c="${esc(c.cat)}"><i class="sw" style="background:${cc(c.cat)}"></i>${esc(catLabel(c.cat))}<b>${p1(pct(c.total, w.total))}</b></span>`).join('')}</div>`, t('where.makeup.right', { tokens: fmt(w.total), calls: int(w.calls) }), true)
+    h += panel(t('where.byCat'), 'var(--tea)', whereTable(w, 0), t('where.byCat.right'))
+    if (w.cold && w.cold.calls) h += panel(t('where.cold.title'), 'var(--blu)', `<p class="bigline">${t('where.cold.body', { calls: int(w.cold.calls), runs: int(w.cold.runs), gap: gap(w.cold.gapMedianMs), tokens: fmt(w.cold.tokens), share: p1(pct(w.cold.tokens, w.total)) })}</p>
+      <p class="mu" style="margin:0 14px 12px;font-size:12px">${t('where.cold.note', { link: coldLink })}</p>`, t('where.cold.right'))
+    if (w.insights.length) h += panel(t('where.change'), 'var(--yel)', savingsTable(w.insights), t('where.change.right'))
     const two = []
     if (w.startupByBot.length) {
       const m = Math.max(...w.startupByBot.map((b) => b.avg), 1)
-      two.push(panel('Start-up context by bot', 'var(--blu)', `<div class="tbl" style="--cols:1fr 54px 70px"><div class="h"><span>Bot</span><span class="num">Runs</span><span class="num">Avg</span></div>
+      two.push(panel(t('where.startup.title'), 'var(--blu)', `<div class="tbl" style="--cols:1fr 54px 70px"><div class="h"><span>${t('where.startup.col.bot')}</span><span class="num">${t('where.startup.col.runs')}</span><span class="num">${t('where.startup.col.avg')}</span></div>
         ${w.startupByBot.slice(0, 10).map((b) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(b.key)}" style="--w:${pct(b.avg, m)}%"><span>${esc(b.key)}</span><span class="num">${b.sessions}</span><span class="num y">${fmt(b.avg)}</span></div>`).join('')}</div>`))
     }
     if (w.files.length) {
       const m = Math.max(...w.files.map((f) => f.total), 1)
-      two.push(panel('Most re-read files', 'var(--grn)', `<div class="tbl" style="--cols:1fr 64px 70px"><div class="h"><span>File</span><span class="num">Read</span><span class="num">Paid</span></div>
+      two.push(panel(t('where.files.title'), 'var(--grn)', `<div class="tbl" style="--cols:1fr 64px 70px"><div class="h"><span>${t('where.files.col.file')}</span><span class="num">${t('where.files.col.read')}</span><span class="num">${t('where.files.col.paid')}</span></div>
         ${w.files.slice(0, 10).map((f) => `<div class="r" style="--w:${pct(f.total, m)}%"><span>${esc(f.key)}</span><span class="num s">${fmt(f.fresh)}</span><span class="num y">${fmt(f.total)}</span></div>`).join('')}</div>`))
     }
     if (two.length) h += `<div class="two">${two.join('')}</div>`
@@ -1101,12 +1675,12 @@
 
   // ---------- runs + replay ----------
   function runsView(d) {
-    if (!d.top.length) return panel('Runs', 'var(--red)', empty('No runs in this span', ''))
+    if (!d.top.length) return panel(t('view.runs'), 'var(--red)', empty(t('runs.empty'), ''))
     const kinds = d.byKind.filter((g) => g.total > 0)
     const m = Math.max(...kinds.map((g) => g.total), 1)
-    return panel('Most expensive runs', 'var(--red)', runsTable(d.top), 'click one to replay it call by call') +
-      panel('Cost by station', 'var(--org)', `<div class="tbl" style="--cols:minmax(120px,1fr) minmax(90px,1.4fr) 44px 70px 74px;--ncols:minmax(90px,1fr) 36px 58px 62px"><div class="h"><span>Station</span><span class="hide-n">Where it went</span><span class="num">Runs</span><span class="num">Avg/run</span><span class="num">Tokens</span></div>
-        ${kinds.map((g) => `<div class="r click" data-act="filter" data-k="kind" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%"><span style="font-family:var(--sans)">${esc(g.key)}</span><span class="hide-n">${stack(g.cats, 10)}</span><span class="num">${g.sessions}</span><span class="num">${fmt(g.avg)}</span><span class="num y">${fmt(g.total)}</span></div>`).join('')}</div>`)
+    return panel(t('runs.top'), 'var(--red)', runsTable(d.top), t('runs.top.right')) +
+      panel(t('runs.byStation'), 'var(--org)', `<div class="tbl" style="--cols:minmax(120px,1fr) minmax(90px,1.4fr) 44px 70px 74px;--ncols:minmax(90px,1fr) 36px 58px 62px"><div class="h"><span>${t('runs.col.station')}</span><span class="hide-n">${t('runs.col.where')}</span><span class="num">${t('runs.col.runs')}</span><span class="num">${t('runs.col.avg')}</span><span class="num">${t('runs.col.tokens')}</span></div>
+        ${kinds.map((g) => `<div class="r click" data-act="filter" data-k="kind" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%"><span style="font-family:var(--sans)">${esc(kindLabel(g.key))}</span><span class="hide-n">${stack(g.cats, 10)}</span><span class="num">${g.sessions}</span><span class="num">${fmt(g.avg)}</span><span class="num y">${fmt(g.total)}</span></div>`).join('')}</div>`)
   }
   function composition(steps) {
     const out = []
@@ -1123,7 +1697,7 @@
   }
   function replay() {
     const s = S.sess
-    if (S.sessLoading || !s || !s.steps) return `<button class="back" data-act="unsession">← All runs</button><div class="pn"><div class="bd"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
+    if (S.sessLoading || !s || !s.steps) return `<button class="back" data-act="unsession">${t('replay.back')}</button><div class="pn"><div class="bd"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
     const steps = s.steps, n = steps.length, comp = composition(steps)
     const maxCtx = Math.max(...steps.map((x) => x.ctx), 1)
     const W = Math.max(300, n * 6), H = 200, bw = W / n
@@ -1146,21 +1720,22 @@
     for (let i = 0; i <= S.at && i < n; i++) paid += steps[i].ctx + steps[i].out
     const st = steps[S.at] || steps[n - 1]
     const keys = s.keys.slice(0, 14), km = Math.max(...keys.map((k) => k.total), 1)
-    return `<button class="back" data-act="unsession">← All runs</button>
-      <div class="kpis">${kpi(botColor(s.bot), 'Run', esc(s.bot), `${esc(s.kind)}${s.pr ? ' · PR #' + s.pr : ''} · ${esc(s.model)}`)}${kpi('var(--org)', 'Run cost', fmt(s.total), `${int(s.calls)} calls · ${fmt(s.total / Math.max(1, s.calls))}/call`)}${kpi('var(--grn)', 'Paid so far', fmt(paid), `call ${S.at + 1} of ${n}`)}${kpi('var(--blu)', 'Context now', fmt(st.ctx), `start-up ${fmt(s.startup)} · max ${fmt(maxCtx)}`)}</div>
-      ${panel('Replay · context per call', 'var(--org)', `<div class="rp"><svg id="rp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${cur}</svg>
-        <div class="ctl"><button class="play" data-act="play">${S.playing ? '❚❚' : '▶'}</button><span class="mu">Each bar is one model call; its height is the context it re-read${s.compactions ? '; dashed lines are compactions' : ''}${colds ? '; blue lines are cold resumes, calls after a long pause that wrote their context to the cache again' : ''}. Hover to inspect.</span></div>
-        <div class="callinfo">${callInfo(st, S.at)}</div>${s.stepsCut ? `<div class="mu" style="font-size:11.5px">First ${n} of ${int(s.calls)} calls.</div>` : ''}</div>`, `${dt(s.start)} · ${s.compactions} compactions${colds ? ' · ' + colds + ' cold resume' + (colds > 1 ? 's' : '') : ''}`, true)}
-      ${panel('What this run paid for', 'var(--tea)', `<div class="tbl" style="--cols:minmax(160px,1.4fr) 70px 70px"><div class="h"><span>Item</span><span class="num">Read</span><span class="num">Paid</span></div>
-        ${keys.map((k) => `<div class="r" style="--w:${pct(k.total, km)}%"><span class="kind" style="font-weight:500"><i class="sw" style="background:${cc(k.cat)}"></i>${esc(k.cat)} ·&nbsp;<b>${esc(k.key)}</b></span><span class="num s">${fmt(k.fresh)}</span><span class="num y">${fmt(k.total)}</span></div>`).join('')}</div>`)}`
+    const right = t('replay.right', { dt: dt(s.start), n: s.compactions }) + (colds ? t(colds === 1 ? 'replay.right.coldOne' : 'replay.right.coldOther', { n: colds }) : '')
+    return `<button class="back" data-act="unsession">${t('replay.back')}</button>
+      <div class="kpis">${kpi(botColor(s.bot), t('replay.run'), esc(s.bot), `${esc(kindLabel(s.kind))}${s.pr ? ' · PR #' + s.pr : ''} · ${esc(s.model)}`)}${kpi('var(--org)', t('replay.cost'), fmt(s.total), t('replay.cost.sub', { calls: int(s.calls), per: fmt(s.total / Math.max(1, s.calls)) }))}${kpi('var(--grn)', t('replay.paid'), fmt(paid), t('replay.paid.sub', { i: S.at + 1, n }))}${kpi('var(--blu)', t('replay.ctx'), fmt(st.ctx), t('replay.ctx.sub', { s: fmt(s.startup), m: fmt(maxCtx) }))}</div>
+      ${panel(t('replay.panel.title'), 'var(--org)', `<div class="rp"><svg id="rp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${cur}</svg>
+        <div class="ctl"><button class="play" data-act="play">${S.playing ? '❚❚' : '▶'}</button><span class="mu">${t('replay.panel.body', { compactions: s.compactions ? t('replay.panel.compactions') : '', cold: colds ? t('replay.panel.cold') : '' })}</span></div>
+        <div class="callinfo">${callInfo(st, S.at)}</div>${s.stepsCut ? `<div class="mu" style="font-size:11.5px">${t('replay.first', { n, calls: int(s.calls) })}</div>` : ''}</div>`, right, true)}
+      ${panel(t('replay.paidFor'), 'var(--tea)', `<div class="tbl" style="--cols:minmax(160px,1.4fr) 70px 70px"><div class="h"><span>${t('replay.col.item')}</span><span class="num">${t('replay.col.read')}</span><span class="num">${t('replay.col.paid')}</span></div>
+        ${keys.map((k) => `<div class="r" style="--w:${pct(k.total, km)}%"><span class="kind" style="font-weight:500"><i class="sw" style="background:${cc(k.cat)}"></i>${esc(catLabel(k.cat))} ·&nbsp;<b>${esc(keyLabel(k.key))}</b></span><span class="num s">${fmt(k.fresh)}</span><span class="num y">${fmt(k.total)}</span></div>`).join('')}</div>`)}`
   }
-  function gap(ms) { return ms >= 5400000 ? (ms / 3600000).toFixed(1) + ' h' : Math.round(ms / 60000) + ' min' }
+  function gap(ms) { return ms >= 5400000 ? t('time.hours', { n: (ms / 3600000).toFixed(1) }) : t('time.minutes', { n: Math.round(ms / 60000) }) }
   function callInfo(st, i) {
     if (!st) return ''
-    const adds = st.add.map(([ci, key, tok]) => { const c = order()[ci]; return `<span><i class="sw" style="background:${cc(c)}"></i>${esc(key === 'context' || key === 'summary' ? c : key)}&nbsp;<span class="mu">+${fmt(tok)}</span></span>` }).join('')
+    const adds = st.add.map(([ci, key, tok]) => { const c = order()[ci]; return `<span><i class="sw" style="background:${cc(c)}"></i>${esc(key === 'context' || key === 'summary' ? catLabel(c) : keyLabel(key))}&nbsp;<span class="mu">+${fmt(tok)}</span></span>` }).join('')
     const prev = S.sess && S.sess.steps ? S.sess.steps[i - 1] : null
-    const cold = st.cold ? ` · <span style="color:var(--blu)">cold resume after ${prev ? gap(st.t - prev.t) : 'a pause'}: wrote ${fmt(st.cold)} again</span>` : ''
-    return `<b class="mono" style="color:var(--org)">CALL ${i + 1}</b> <span class="mu mono">· ${hm(st.t)} · context ${fmt(st.ctx)} · wrote ${fmt(st.out)}${st.seg && i > 0 ? ' · after compaction' : ''}${cold}</span><div class="adds">${adds || '<span class="mu">nothing new since the last call</span>'}</div>`
+    const cold = st.cold ? `<span style="color:var(--blu)">${esc(t('replay.coldInfo', { gap: prev ? gap(st.t - prev.t) : t('replay.aPause'), n: fmt(st.cold) }))}</span>` : ''
+    return `<b class="mono" style="color:var(--org)">${t('replay.call', { n: i + 1 })}</b> <span class="mu mono">${t('replay.call.sub', { time: hm(st.t), ctx: fmt(st.ctx), out: fmt(st.out) })}${st.seg && i > 0 ? t('replay.afterCompaction') : ''}${cold ? ' · ' + cold : ''}</span><div class="adds">${adds || `<span class="mu">${esc(t('replay.nothingNew'))}</span>`}</div>`
   }
   function playReplay() {
     if (S.playing) return stopReplay()
@@ -1185,27 +1760,28 @@
   // ---------- PRs ----------
   function prsView(d) {
     let h = ''
-    if (d.flows.length) h += `<div class="kpis">${d.flows.map((f) => kpi('var(--tea)', esc(f.project), f.tokensPerMerged ? fmt(f.tokensPerMerged) : '–', `per merged PR · ${f.merged} merged · ${f.leadMedianH == null ? '–' : f.leadMedianH.toFixed(1) + 'h'} median`)).join('')}</div>`
-    if (!d.prs.length) return h + panel('PR cost', 'var(--tea)', empty('No PR costs yet', `<p>A run is tied to a PR through the factory run log (<code>.git/factory/runs.jsonl</code>, with the run's worktree in <code>ws</code>) or through the PR numbers its own commands mention (marked ~).</p>`))
+    if (d.flows.length) h += `<div class="kpis">${d.flows.map((f) => kpi('var(--tea)', esc(f.project), f.tokensPerMerged ? fmt(f.tokensPerMerged) : '–', t('pr.kpi', { merged: f.merged, lead: f.leadMedianH == null ? '–' : f.leadMedianH.toFixed(1) + 'h' }))).join('')}</div>`
+    if (!d.prs.length) return h + panel(t('pr.title'), 'var(--tea)', empty(t('pr.empty.title'), `<p>${t('pr.empty.body')}</p>`))
     const m = Math.max(...d.prs.map((p) => p.total), 1)
-    return h + panel('PR cost', 'var(--tea)', `<div class="tbl" style="--cols:minmax(110px,1fr) minmax(90px,1.4fr) 40px 50px 70px 76px;--ncols:minmax(80px,1fr) 34px 38px 60px 62px"><div class="h"><span>PR</span><span class="hide-n">Where it went</span><span class="num">Runs</span><span class="num">Back</span><span>State</span><span class="num">Tokens</span></div>
-      ${d.prs.map((p) => `<div class="r" style="--w:${pct(p.total, m)}%"><span>${esc(p.project)}#${p.pr}${p.exact ? '' : ' <span class="s" data-tip="Estimated from the runs\' own commands">~</span>'}</span><span class="hide-n">${stack(p.cats, 10)}</span>
-        <span class="num">${p.sessions}</span><span class="num ${p.sentBack ? 'y' : 's'}">${p.sentBack || '–'}</span><span>${p.state ? `<span class="tag ok" style="margin:0">${esc(p.state)}</span>` : '<span class="tag" style="margin:0">open</span>'}</span><span class="num y">${fmt(p.total)}</span></div>`).join('')}</div>`, 'each run counted in full')
+    return h + panel(t('pr.title'), 'var(--tea)', `<div class="tbl" style="--cols:minmax(110px,1fr) minmax(90px,1.4fr) 40px 50px 70px 76px;--ncols:minmax(80px,1fr) 34px 38px 60px 62px"><div class="h"><span>${t('pr.col.pr')}</span><span class="hide-n">${t('runs.col.where')}</span><span class="num">${t('pr.col.runs')}</span><span class="num">${t('pr.col.back')}</span><span>${t('pr.col.state')}</span><span class="num">${t('pr.col.tokens')}</span></div>
+      ${d.prs.map((p) => `<div class="r" style="--w:${pct(p.total, m)}%"><span>${esc(p.project)}#${p.pr}${p.exact ? '' : ` <span class="s" data-tip="${esc(t('pr.estimated'))}">~</span>`}</span><span class="hide-n">${stack(p.cats, 10)}</span>
+        <span class="num">${p.sessions}</span><span class="num ${p.sentBack ? 'y' : 's'}">${p.sentBack || '–'}</span><span>${p.state ? `<span class="tag ok" style="margin:0">${esc(p.state === 'merged' ? t('pr.state.merged') : p.state)}</span>` : `<span class="tag" style="margin:0">${esc(t('pr.state.open'))}</span>`}</span><span class="num y">${fmt(p.total)}</span></div>`).join('')}</div>`, t('pr.right'))
   }
 
   // ---------- milestones ----------
-  const STUCK = { 'needs-human-old': 'waiting on a person', 'eta-slipped': 'past its promised date', 'stage-old': 'too long in its stage',
-    'max-rounds': 'at the round limit', 'preready-old': 'not ready yet', 'milestone-late': 'milestone late', 'dep-stuck': 'waits for stuck work' }
+  const STUCK = { 'needs-human-old': 'stuck.needs-human-old', 'eta-slipped': 'stuck.eta-slipped', 'stage-old': 'stuck.stage-old',
+    'max-rounds': 'stuck.max-rounds', 'preready-old': 'stuck.preready-old', 'milestone-late': 'stuck.milestone-late', 'dep-stuck': 'stuck.dep-stuck' }
   const MV_COL = { ok: 'var(--grn)', risk: 'var(--yel)', late: 'var(--red)', unknown: 'var(--mu)', parked: 'var(--mu)' }
-  const MV_PART = [['done', 'Done', 'var(--grn)'], ['ship', 'Review / QA', 'var(--tea)'], ['build', 'Building', 'var(--blu)'], ['queue', 'Ready', 'var(--vio)'], ['early', 'Not started', 'var(--line2)']]
+  const MV_PART = [['done', 'mvpart.done', 'var(--grn)'], ['ship', 'mvpart.ship', 'var(--tea)'], ['build', 'mvpart.build', 'var(--blu)'], ['queue', 'mvpart.queue', 'var(--vio)'], ['early', 'mvpart.early', 'var(--line2)']]
   const mvDay = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))
-  const mvShort = (d) => d ? new Date(mvDay(d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '–'
+  const mvShort = (d) => d ? new Date(mvDay(d)).toLocaleDateString(LANG === 'zh' ? 'zh-CN' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '–'
   const mvDays = (a, b) => Math.round((mvDay(b) - mvDay(a)) / 864e5)
-  const mvAge = (h) => h == null ? '' : h < 24 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`
+  const mvAge = (h) => h == null ? '' : h < 24 ? t('time.hours', { n: Math.round(h) }) : t('time.daysShort', { n: Math.round(h / 24) })
   function mvStatus(m) {
-    if (m.status === 'parked') return 'No date · parked'
-    if (m.status === 'unknown') return 'No forecast yet'
-    return `${{ ok: 'On track', risk: 'Tight', late: 'Late' }[m.status]} · ETA ${mvShort(m.forecast)}`
+    if (m.status === 'parked') return t('mv.status.parked')
+    if (m.status === 'unknown') return t('mv.status.unknown')
+    const st = { ok: t('mv.status.ok'), risk: t('mv.status.risk'), late: t('mv.status.late') }[m.status]
+    return t('mv.status.eta', { status: st, date: mvShort(m.forecast) })
   }
   function mvRing(pct, col, size, w, label) {
     const r = (size - w) / 2, c = 2 * Math.PI * r, big = size > 100
@@ -1226,83 +1802,85 @@
     for (let t = lo + 864e5; t < hi; t += Math.max(7, Math.round((hi - lo) / 864e5 / 6)) * 864e5) ticks.push(new Date(t).toISOString().slice(0, 10))
     const rows = ms.map((m) => {
       const col = MV_COL[m.status], pct = m.total ? m.closed / m.total : 0, s = m.start || today
-      return `<div class="row"><div class="nm"><b><span class="mono" style="color:var(--tea)">${esc(m.goal)}</span> ${esc(m.title.replace(/^G\d+ · /, ''))}</b><small>${m.closed}/${m.total} done · <span class="mv-${m.status}">${esc(mvStatus(m))}</span></small></div>
+      return `<div class="row"><div class="nm"><b><span class="mono" style="color:var(--tea)">${esc(m.goal)}</span> ${esc(milestoneName(m.title.replace(/^G\d+ · /, '')))}</b><small>${t('board.ring', { done: m.closed, total: m.total })} · <span class="mv-${m.status}">${esc(mvStatus(m))}</span></small></div>
         <div class="ln"><div class="now" style="left:${x(today)}%"></div>
-          <div class="bar" style="left:${x(s)}%;width:${Math.max(1, x(m.due) - x(s))}%" data-tip="${m.closed} of ${m.total} done"><i style="width:${pct * 100}%;background:${col}"></i><em>${m.closed}/${m.total}</em></div>
-          <div class="due" style="left:${x(m.due)}%" data-tip="due ${esc(mvShort(m.due))}"></div>
-          ${m.forecast ? `<div class="eta" style="left:${x(m.forecast)}%;background:${col}" data-tip="forecast ${esc(mvShort(m.forecast))}"></div>` : ''}</div></div>`
+          <div class="bar" style="left:${x(s)}%;width:${Math.max(1, x(m.due) - x(s))}%" data-tip="${esc(t('board.ring', { done: m.closed, total: m.total }))}"><i style="width:${pct * 100}%;background:${col}"></i><em>${m.closed}/${m.total}</em></div>
+          <div class="due" style="left:${x(m.due)}%" data-tip="${esc(t('mv.task.due', { date: mvShort(m.due) }))}"></div>
+          ${m.forecast ? `<div class="eta" style="left:${x(m.forecast)}%;background:${col}" data-tip="${esc(t('mv.task.forecast', { date: mvShort(m.forecast) }))}"></div>` : ''}</div></div>`
     }).join('')
-    return panel('Roadmap', 'var(--blu)', `<div class="mv-road"><div class="row axis"><div></div><div class="ax">${ticks.map((t, i) => `<span class="${i % 2 ? 'odd' : ''}" style="left:${x(t)}%">${mvShort(t)}</span>`).join('')}<span style="left:${x(today)}%;color:var(--yel)">▼</span></div></div>${rows}</div>
-      <div class="mv-legend"><span><i style="background:var(--grn)"></i>on track</span><span><i style="background:var(--yel)"></i>tight (&lt; 3 days spare)</span><span><i style="background:var(--red)"></i>forecast after due</span><span>◆ forecast · | due · ┆ today</span></div>`, '', true)
+    return panel(t('mv.roadmap'), 'var(--blu)', `<div class="mv-road"><div class="row axis"><div></div><div class="ax">${ticks.map((day, i) => `<span class="${i % 2 ? 'odd' : ''}" style="left:${x(day)}%">${mvShort(day)}</span>`).join('')}<span style="left:${x(today)}%;color:var(--yel)">▼</span></div></div>${rows}</div>
+      <div class="mv-legend"><span><i style="background:var(--grn)"></i>${t('mv.legend.track')}</span><span><i style="background:var(--yel)"></i>${t('mv.legend.tight')}</span><span><i style="background:var(--red)"></i>${t('mv.legend.after')}</span><span>${t('mv.legend.marks')}</span></div>`, '', true)
   }
   function mvCard(m, today) {
-    const col = MV_COL[m.status], t = m.total || 1
-    const when = m.due ? ` <span class="mu">· due ${mvShort(m.due)} (${mvDays(today, m.due)} d)</span>` : ''
+    const col = MV_COL[m.status], mtot = m.total || 1
+    const when = m.due ? ` <span class="mu">${t('mv.card.due', { date: mvShort(m.due), n: mvDays(today, m.due) })}</span>` : ''
+    const stuck = m.stuck ? `<span class="${m.you ? 'mv-you' : 'mv-risk'}">${t('mv.card.stuck', { n: m.stuck })}${m.you ? t('mv.card.needYou', { n: m.you }) : ''}</span>` : `<span class="mv-ok">${t('mv.card.nothingStuck')}</span>`
     return `<button class="mv-card" data-act="bopen" data-m="${esc(m.title)}">
       <div class="top">${mvRing(m.total ? m.closed / m.total : 0, col, 68, 8)}
-        <div style="min-width:0"><h3>${m.goal ? `<span class="mv-goal">${esc(m.goal)}</span>` : ''}${esc(m.title.replace(/^G\d+ · /, ''))}</h3>
+        <div style="min-width:0"><h3>${m.goal ? `<span class="mv-goal">${esc(m.goal)}</span>` : ''}${esc(milestoneName(m.title.replace(/^G\d+ · /, '')))}</h3>
           <div class="st mv-${m.status}">${esc(mvStatus(m))}${when}</div></div></div>
-      <div class="mv-seg">${MV_PART.map(([k, l, c]) => m.parts[k] ? `<i style="width:${m.parts[k] / t * 100}%;background:${c}" data-tip="${l} ${m.parts[k]}"></i>` : '').join('')}</div>
-      <div class="mv-segl">${MV_PART.map(([k, l, c]) => `<span><b style="color:${m.parts[k] ? 'var(--tx)' : 'var(--mu)'}">${m.parts[k]}</b><i style="background:${c}"></i>${l}</span>`).join('')}</div>
-      <div class="mv-foot"><span>${m.total} tasks${m.tokens ? ` · <span class="mono">${fmt(m.tokens)}</span> tokens` : ''}</span>
-        <span>${m.stuck ? `<span class="${m.you ? 'mv-you' : 'mv-risk'}">${m.stuck} stuck${m.you ? `, ${m.you} need you` : ''}</span>` : '<span class="mv-ok">nothing stuck</span>'}</span></div></button>`
+      <div class="mv-seg">${MV_PART.map(([k, l, c]) => m.parts[k] ? `<i style="width:${m.parts[k] / mtot * 100}%;background:${c}" data-tip="${t(l)} ${m.parts[k]}"></i>` : '').join('')}</div>
+      <div class="mv-segl">${MV_PART.map(([k, l, c]) => `<span><b style="color:${m.parts[k] ? 'var(--tx)' : 'var(--mu)'}">${m.parts[k]}</b><i style="background:${c}"></i>${t(l)}</span>`).join('')}</div>
+      <div class="mv-foot"><span>${t('mv.card.tasks', { n: m.total })}${m.tokens ? ` · <span class="mono">${fmt(m.tokens)}</span> ${t('usage.kpi.tokens')}` : ''}</span>
+        <span>${stuck}</span></div></button>`
   }
   function boardView() {
     const v = B.data
     if (!v) {
       if (!B.loading) setTimeout(() => loadBoard(false), 0)
-      return `<div class="pn"><div class="bd"><div class="mu">Reading the milestone board…</div><div class="skel"></div></div></div>`
+      return `<div class="pn"><div class="bd"><div class="mu">${t('board.reading')}</div><div class="skel"></div></div></div>`
     }
     const pick = v.projects.length > 1 ? `<select data-act="bproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
-    if (v.missing) return panel('Milestones' + (v.project ? ' · ' + esc(v.project) : ''), 'var(--blu)', pick + empty('No milestone board for this project',
-      `<p>The project's factory writes <code>.git/factory/board.json</code> (the <code>bot-board/1</code> file: milestones with due dates and forecasts, tasks with promised date, ETA and what is stuck). Bot Metrics shows it here and adds the tokens each task cost.</p>`))
+    if (v.missing) return panel(t('view.board') + (v.project ? ' · ' + esc(v.project) : ''), 'var(--blu)', pick + empty(t('board.empty.title'),
+      `<p>${t('board.empty.body')}</p>`))
     const open = B.open && v.milestones.find((m) => m.title === B.open)
-    if (open) return `<div class="cvbar mv-back"><button class="btn" data-act="bopen" data-m="">← All milestones</button>${pick}</div>` + mvTasks(open)
+    if (open) return `<div class="cvbar mv-back"><button class="btn" data-act="bopen" data-m="">${t('board.back')}</button>${pick}</div>` + mvTasks(open)
     const o = v.overview, n = o.next
     const finished = o.donePerDay.reduce((a, d) => a + d.count, 0)
     const head = n
-      ? `Next: ${esc(n.title)} — due ${mvShort(n.due)}${n.forecast ? `, forecast ${mvShort(n.forecast)}` : ''}.`
-      : 'No dated milestone has open work.'
-    let h = `<section class="mv-hero">${mvRing(o.total ? o.done / o.total : 0, 'var(--grn)', 124, 12, `${o.done} of ${o.total} done`)}
-      <div style="min-width:0"><div class="eyebrow"><span>${esc(v.project)} · delivery</span><span class="mono">updated ${esc((v.time || '').slice(11, 16))} · ${esc(mvShort(o.today))}</span></div>
+      ? t('board.next', { title: esc(n.title), due: mvShort(n.due), forecast: n.forecast ? t('board.next.forecast', { date: mvShort(n.forecast) }) : '' })
+      : t('board.noNext')
+    const fin = o.donePerDay.length ? t('board.finished', { n: finished, days: o.donePerDay.length }) : ''
+    let h = `<section class="mv-hero">${mvRing(o.total ? o.done / o.total : 0, 'var(--grn)', 124, 12, t('board.ring', { done: o.done, total: o.total }))}
+      <div style="min-width:0"><div class="eyebrow"><span>${esc(t('board.eyebrow', { project: v.project }))}</span><span class="mono">${esc(t('board.updated', { time: (v.time || '').slice(11, 16), date: mvShort(o.today) }))}</span></div>
         <h2>${head}</h2>
-        <p>${o.dated} dated milestones: ${o.ok} on track, ${o.risk} tight, ${o.late} late. ${o.stuck} tasks are stuck; <span class="mv-you">${o.you} wait on you</span>.${o.donePerDay.length ? ` The bots finished ${finished} tasks in the last ${o.donePerDay.length} days.` : ''}</p>
-        <div class="mv-chips"><span class="mv-ok">● <b class="mono">${o.ok}</b> on track</span><span class="mv-risk">● <b class="mono">${o.risk}</b> tight</span><span class="mv-late">● <b class="mono">${o.late}</b> late</span><span class="mv-you">● <b class="mono">${o.you}</b> need you</span></div></div></section>`
-    h += `<div class="kpis">${kpi('var(--blu)', 'Open tasks', v.totals.open, `${v.milestones.length} milestones`)}${kpi('var(--grn)', 'Done', o.done, 'in dated milestones')}${kpi('var(--tea)', 'In progress', o.inProgress, 'building, review, QA')}${kpi('var(--org)', 'Stuck', o.stuck, 'past their stage time')}${kpi('var(--pnk)', 'Need you', o.you, 'only you can unblock')}${kpi('var(--yel)', 'Next due', n ? n.daysLeft + ' d' : '–', n ? mvShort(n.due) : '')}</div>`
+        <p>${t('board.summary', { dated: o.dated, ok: o.ok, risk: o.risk, late: o.late, stuck: o.stuck, you: o.you, finished: fin })}</p>
+        <div class="mv-chips"><span class="mv-ok">● <b class="mono">${o.ok}</b> ${t('board.chip.track')}</span><span class="mv-risk">● <b class="mono">${o.risk}</b> ${t('board.chip.tight')}</span><span class="mv-late">● <b class="mono">${o.late}</b> ${t('board.chip.late')}</span><span class="mv-you">● <b class="mono">${o.you}</b> ${t('board.chip.you')}</span></div></div></section>`
+    h += `<div class="kpis">${kpi('var(--blu)', t('board.kpi.open'), v.totals.open, t('board.kpi.open.sub', { n: v.milestones.length }))}${kpi('var(--grn)', t('board.kpi.done'), o.done, t('board.kpi.done.sub'))}${kpi('var(--tea)', t('board.kpi.progress'), o.inProgress, t('board.kpi.progress.sub'))}${kpi('var(--org)', t('board.kpi.stuck'), o.stuck, t('board.kpi.stuck.sub'))}${kpi('var(--pnk)', t('board.kpi.you'), o.you, t('board.kpi.you.sub'))}${kpi('var(--yel)', t('board.kpi.next'), n ? t('board.kpi.next.sub', { n: n.daysLeft }) : '–', n ? mvShort(n.due) : '')}</div>`
     if (pick) h += `<div class="cvbar">${pick}</div>`
     h += mvRoad(v)
-    h += `<div class="cvbar" style="justify-content:space-between"><span class="mu" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase">Milestones</span><span class="mu" style="font-size:11px">click one for its tasks</span></div>`
+    h += `<div class="cvbar" style="justify-content:space-between"><span class="mu" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase">${t('board.milestones')}</span><span class="mu" style="font-size:11px">${t('board.clickOne')}</span></div>`
     h += `<div class="mv-cards">${v.milestones.map((m) => mvCard(m, o.today)).join('')}</div>`
-    const AG = [['< 1 day', 'var(--grn)'], ['1–3 days', 'var(--yel)'], ['3–7 days', 'var(--org)'], ['> 7 days', 'var(--red)']], amax = Math.max(1, ...o.aging)
-    const wait = o.waiting.slice(0, 6).map((w) => `<a class="mv-it" href="${esc(w.url)}" target="_blank"><span class="n">${esc(w.ref.replace('issue', ''))}</span><span style="min-width:0"><span class="ell" style="display:block">${esc(w.title)}</span><span class="why">${esc(w.reason || '')}${w.milestone ? ' · ' + esc(w.milestone) : ''}</span></span><span class="mv-age">${mvAge(w.stuck_h)}</span></a>`).join('')
-    const more = o.waiting.length > 6 ? `<div class="mu" style="font-size:11.5px">+ ${o.waiting.length - 6} more</div>` : ''
+    const AG = [[t('board.age.0'), 'var(--grn)'], [t('board.age.1'), 'var(--yel)'], [t('board.age.2'), 'var(--org)'], [t('board.age.3'), 'var(--red)']], amax = Math.max(1, ...o.aging)
+    const wait = o.waiting.slice(0, 6).map((w) => `<a class="mv-it" href="${esc(w.url)}" target="_blank"><span class="n">${esc(w.ref.replace('issue', ''))}</span><span style="min-width:0"><span class="ell" style="display:block">${esc(w.title)}</span><span class="why">${esc(w.reason || '')}${w.milestone ? ' · ' + esc(milestoneName(w.milestone)) : ''}</span></span><span class="mv-age">${mvAge(w.stuck_h)}</span></a>`).join('')
+    const more = o.waiting.length > 6 ? `<div class="mu" style="font-size:11.5px">${t('board.more', { n: o.waiting.length - 6 })}</div>` : ''
     const dmax = Math.max(1, ...o.donePerDay.map((d) => d.count)), nd = o.donePerDay.length
-    const spark = nd ? `<div class="mu" style="display:flex;justify-content:space-between;font-size:11px;margin:12px 0 4px"><span>FINISHED PER DAY · ${nd} DAYS</span><span class="mono mv-ok">${finished} · ~${Math.round(finished / nd)}/day</span></div>
+    const spark = nd ? `<div class="mu" style="display:flex;justify-content:space-between;font-size:11px;margin:12px 0 4px"><span>${t('board.chart.title', { n: nd })}</span><span class="mono mv-ok">${t('board.chart.rate', { done: finished, avg: Math.round(finished / nd) })}</span></div>
       <svg width="100%" height="54" viewBox="0 0 ${nd * 20} 54" preserveAspectRatio="none">${o.donePerDay.map((d, i) => `<rect x="${i * 20 + 2}" y="${52 - (d.count / dmax) * 48}" width="15" height="${Math.max(1, (d.count / dmax) * 48)}" rx="2" fill="var(--grn)" opacity="${0.45 + i / (nd * 2)}"><title>${esc(d.date)}: ${d.count}</title></rect>`).join('')}</svg>` : ''
-    h += `<div class="mv-two">${panel('Waiting on you', 'var(--pnk)', wait ? wait + more : empty('Nothing waits on you', ''), `${o.you}`, true)}
-      ${panel('Backlog health', 'var(--org)', AG.map(([l, c], i) => `<div class="mv-ar"><span>${l}</span><div class="b"><i style="width:${o.aging[i] / amax * 100}%;background:${c}"></i></div><span class="mono">${o.aging[i]}</span></div>`).join('') + spark, 'stuck tasks by age', true)}</div>`
+    h += `<div class="mv-two">${panel(t('board.waiting'), 'var(--pnk)', wait ? wait + more : empty(t('board.waiting.empty'), ''), `${o.you}`, true)}
+      ${panel(t('board.health'), 'var(--org)', AG.map(([l, c], i) => `<div class="mv-ar"><span>${l}</span><div class="b"><i style="width:${o.aging[i] / amax * 100}%;background:${c}"></i></div><span class="mono">${o.aging[i]}</span></div>`).join('') + spark, t('board.health.right'), true)}</div>`
     return h
   }
   function mvTasks(m) {
-    const due = m.due ? `due ${esc(mvShort(m.due))}` : 'no due date'
-    const fc = m.forecast ? ` · forecast ${esc(mvShort(m.forecast))}` : ''
+    const due = m.due ? t('mv.task.due', { date: esc(mvShort(m.due)) }) : t('mv.task.noDue')
+    const fc = m.forecast ? t('mv.task.forecast', { date: esc(mvShort(m.forecast)) }) : ''
     const right = `${due}${fc} · <span class="mv-${m.status}">${esc(mvStatus(m).split(' · ')[0])}</span>`
     const rows = m.tasks.map((x) => `<div class="r"><span><a href="${esc(x.url)}" target="_blank">${esc(x.ref.replace('issue', ''))}</a></span><span style="font-family:var(--sans)" class="ell">${esc(x.title)}</span>
-      <span><span class="tag" style="margin:0">${esc(x.stage)}</span></span><span class="num s">${esc(x.promised || '–')}</span><span class="num ${x.slipped ? 'up' : ''}">${esc(x.eta || '–')}</span>
-      <span class="hide-n">${x.stuck.map((k) => `<span class="tag warn" data-tip="${esc((x.reason || '') + (x.who ? ' · who: ' + x.who : ''))}">${esc(STUCK[k] || k)}</span>`).join('')}</span><span class="num y">${x.tokens ? fmt(x.tokens) : '–'}</span></div>`).join('')
+      <span><span class="tag" style="margin:0">${esc(boardStage(x.stage))}</span></span><span class="num s">${esc(x.promised || '–')}</span><span class="num ${x.slipped ? 'up' : ''}">${esc(x.eta || '–')}</span>
+      <span class="hide-n">${x.stuck.map((k) => `<span class="tag warn" data-tip="${esc((x.reason || '') + (x.who ? t('mv.task.who', { who: x.who }) : ''))}">${esc(STUCK[k] ? t(STUCK[k]) : k)}</span>`).join('')}</span><span class="num y">${x.tokens ? fmt(x.tokens) : '–'}</span></div>`).join('')
     const tbl = m.tasks.length ? `<div class="tbl" style="--cols:58px minmax(120px,1.6fr) 92px 82px 82px minmax(90px,1.2fr) 64px;--ncols:50px minmax(90px,1fr) 80px 70px 70px 56px">
-      <div class="h"><span>Task</span><span>Title</span><span>Stage</span><span class="num">Promised</span><span class="num">ETA</span><span class="hide-n">Stuck</span><span class="num">Tokens</span></div>${rows}</div>` : '<div class="mu">No open tasks.</div>'
-    return mvCard(m, B.data.overview.today).replace('<button class="mv-card"', '<div class="mv-card" style="cursor:default;margin-bottom:12px"').replace(/<\/button>$/, '</div>') + panel(esc(m.title), MV_COL[m.status], tbl, right)
+      <div class="h"><span>${t('mv.task.col.task')}</span><span>${t('mv.task.col.title')}</span><span>${t('mv.task.col.stage')}</span><span class="num">${t('mv.task.col.promised')}</span><span class="num">${t('mv.task.col.eta')}</span><span class="hide-n">${t('mv.task.col.stuck')}</span><span class="num">${t('mv.task.col.tokens')}</span></div>${rows}</div>` : `<div class="mu">${t('mv.task.noOpen')}</div>`
+    return mvCard(m, B.data.overview.today).replace('<button class="mv-card"', '<div class="mv-card" style="cursor:default;margin-bottom:12px"').replace(/<\/button>$/, '</div>') + panel(esc(milestoneName(m.title)), MV_COL[m.status], tbl, right)
   }
 
   // ---------- notes ----------
   function notesView(d) {
     const hand = d.markers.filter((m) => m.src !== 'factory'), fac = d.markers.filter((m) => m.src === 'factory')
-    return panel('Change log', 'var(--vio)', `<p class="mu" style="margin-top:0">Write down what you changed (a model, a prompt, a schedule). It shows on that day in the timeline so you can see whether the change paid off.</p>
-      <form class="note-form" data-form="note"><input type="text" id="note" maxlength="120" placeholder="e.g. QA moved to a smaller model" value="${esc(S.note)}"/><button class="btn pri" type="submit">Add for today</button></form>`, '', true) +
-      panel('Notes', 'var(--vio)', hand.length ? `<div class="tbl" style="--cols:96px 1fr 34px">${hand.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><button class="ib" style="width:26px;height:24px" data-act="unmark" data-day="${esc(m.day)}" data-label="${esc(m.label)}">✕</button></div>`).join('')}</div>` : empty('No notes yet', '')) +
-      panel('From the factory\'s changelog', 'var(--tea)', fac.length ? `<div class="tbl" style="--cols:96px 110px 1fr;--ncols:84px 1fr"><div class="h"><span>Day</span><span class="hide-n">Project</span><span>Change</span></div>${fac.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span class="s hide-n">${esc(m.project || '')}</span><span style="font-family:var(--sans)">${esc(m.label)}</span></div>`).join('')}</div>`
-        : `<div class="bd"><p class="mu" style="margin:0">A factory that keeps one file per rule change in <code>factory/changelog/</code> (as Orca Bot Factory does) shows its changes here and in the timeline, on their day, without anyone typing them. Last 30 days.</p></div>`, 'read from factory/changelog/, last 30 days')
+    return panel(t('notes.changelog'), 'var(--vio)', `<p class="mu" style="margin-top:0">${t('notes.changelog.body')}</p>
+      <form class="note-form" data-form="note"><input type="text" id="note" maxlength="120" placeholder="${t('notes.ph')}" value="${esc(S.note)}"/><button class="btn pri" type="submit">${t('notes.add')}</button></form>`, '', true) +
+      panel(t('notes.title'), 'var(--vio)', hand.length ? `<div class="tbl" style="--cols:96px 1fr 34px">${hand.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><button class="ib" style="width:26px;height:24px" data-act="unmark" data-day="${esc(m.day)}" data-label="${esc(m.label)}">✕</button></div>`).join('')}</div>` : empty(t('notes.empty'), '')) +
+      panel(t('notes.factory.title'), 'var(--tea)', fac.length ? `<div class="tbl" style="--cols:96px 110px 1fr;--ncols:84px 1fr"><div class="h"><span>${t('notes.factory.day')}</span><span class="hide-n">${t('notes.factory.project')}</span><span>${t('notes.factory.change')}</span></div>${fac.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span class="s hide-n">${esc(m.project || '')}</span><span style="font-family:var(--sans)">${esc(m.label)}</span></div>`).join('')}</div>`
+        : `<div class="bd"><p class="mu" style="margin:0">${t('notes.factory.body')}</p></div>`, t('notes.factory.right'))
   }
 
   // ---------- canvas ----------
@@ -1319,19 +1897,19 @@
     const c = C.data
     if (!c) {
       if (!C.loading) setTimeout(() => loadCanvas(false), 0)
-      return `<div class="pn"><div class="bd"><div class="mu">Building the canvas…</div><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
+      return `<div class="pn"><div class="bd"><div class="mu">${t('canvas.building')}</div><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
     }
-    if (!c.projects.length) return panel('Canvas', 'var(--tea)', empty('No factory run log found', `<p>The canvas follows tasks through <code>.git/factory/runs.jsonl</code> (one line per pipeline step) in the projects your bots work on. Bots without a run log still show in Usage and Runs.</p>`))
-    return `<section class="pn" style="--c:var(--tea)"><header><i></i><span class="t">Bot canvas · ${esc(c.project)}</span><span class="r">${c.tasks.length} tasks · ${c.bots.length} bots</span></header>
+    if (!c.projects.length) return panel(t('view.canvas'), 'var(--tea)', empty(t('canvas.empty.title'), `<p>${t('canvas.empty.body')}</p>`))
+    return `<section class="pn" style="--c:var(--tea)"><header><i></i><span class="t">${esc(t('canvas.title', { project: c.project }))}</span><span class="r">${t('canvas.right', { tasks: c.tasks.length, bots: c.bots.length })}</span></header>
       <div class="cvbar">${c.projects.length > 1 ? `<select data-act="project">${c.projects.map((p) => `<option ${p === c.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
-        <button class="live ${C.live ? 'on' : ''}" data-act="live" data-tip="Live follows now and refreshes every 20 s"><i></i>${C.live ? 'Live' : 'Replay'}</button>
-        <button class="play" data-act="cplay" data-tip="Replay the span (space)">${C.playing ? '❚❚' : '▶'}</button>
+        <button class="live ${C.live ? 'on' : ''}" data-act="live" data-tip="${t('canvas.live.tip')}"><i></i>${C.live ? t('canvas.live') : t('canvas.replay')}</button>
+        <button class="play" data-act="cplay" data-tip="${t('canvas.play.tip')}">${C.playing ? '❚❚' : '▶'}</button>
         <span class="mono mu" id="cvtime"></span><span class="sp"></span>
-        <span class="mu hide-n" style="font-size:11.5px">drag to pan · scroll to zoom · hover a card or a bot · click a bot to replay its run</span>
-        <button class="btn" data-act="factory" data-tip="Open this team in Bot Factory: each bot's stations, schedules and models" ${C.opening ? 'disabled' : ''}>Team in Bot Factory ↗</button></div>
+        <span class="mu hide-n" style="font-size:11.5px">${t('canvas.hint')}</span>
+        <button class="btn" data-act="factory" data-tip="${t('canvas.factory.tip')}" ${C.opening ? 'disabled' : ''}>${t('canvas.factory')}</button></div>
       <div class="cvwrap"><svg id="cv"><g id="world"></g></svg>
-        <div class="cvtools"><button class="ib" data-act="zin">${ICON.plus}</button><button class="ib" data-act="zout">${ICON.minus}</button><button class="ib" data-act="fit" data-tip="Fit">${ICON.fit}</button></div>
-        <div class="cvlegend hide-n"><span><i class="sw" style="background:var(--org);border-radius:50%;margin:0"></i>bot running</span><span>→ moves (thickness = how often)</span><span style="color:var(--org)">⤺ sent back</span><span style="color:var(--red)">↓ needs a person</span></div></div>
+        <div class="cvtools"><button class="ib" data-act="zin">${ICON.plus}</button><button class="ib" data-act="zout">${ICON.minus}</button><button class="ib" data-act="fit" data-tip="${t('canvas.fit.tip')}">${ICON.fit}</button></div>
+        <div class="cvlegend hide-n"><span><i class="sw" style="background:var(--org);border-radius:50%;margin:0"></i>${t('canvas.legend.running')}</span><span>${t('canvas.legend.moves')}</span><span style="color:var(--org)">${t('canvas.legend.back')}</span><span style="color:var(--red)">${t('canvas.legend.human')}</span></div></div>
       <div class="lanes" id="lanes">${lanes(c)}</div></section>
       ${workflowTable(c)}${C.toast ? `<div class="af-toast">${esc(C.toast)}</div>` : ''}`
   }
@@ -1339,21 +1917,21 @@
     const span = c.now - c.from
     const x = (t) => Math.max(0, Math.min(100, pct(t - c.from, span)))
     const ticks = []
-    for (const t of c.tasks) for (const e of t.events) if (e[0] >= c.from) ticks.push(`<i style="left:${x(e[0])}%;background:${STAGE[e[1]]}" data-tip="${esc(t.ref)} → ${e[1]}\n${esc(e[3])} ${esc(e[2])} · ${esc(dt(e[0]))}"></i>`)
-    const rows = c.bots.map((b) => `<div class="lane"><span class="nm" data-act="factory" data-bot="${esc(b.bot)}" data-tip="Show ${esc(b.bot)} in Bot Factory"><i style="background:${botColor(b.bot)}"></i>${esc(b.bot)}</span><div class="tr">${b.runs.filter((r) => r.t1 >= c.from).map((r) =>
+    for (const task of c.tasks) for (const e of task.events) if (e[0] >= c.from) ticks.push(`<i style="left:${x(e[0])}%;background:${STAGE[e[1]]}" data-tip="${esc(t('canvas.tick.tip', { ref: task.ref, stage: stageLabel(e[1]), result: e[3], station: e[2], time: dt(e[0]) }))}"></i>`)
+    const rows = c.bots.map((b) => `<div class="lane"><span class="nm" data-act="factory" data-bot="${esc(b.bot)}" data-tip="${esc(t('canvas.showBot', { bot: b.bot }))}"><i style="background:${botColor(b.bot)}"></i>${esc(b.bot)}</span><div class="tr">${b.runs.filter((r) => r.t1 >= c.from).map((r) =>
       `<b class="${r.noreply ? 'nr' : ''}" style="left:${x(r.t0)}%;width:${Math.max(0.25, x(r.t1) - x(r.t0))}%;background:${STAGE[r.place] || '#8b93a7'}" data-act="session" data-id="${esc(r.id)}"
-        data-tip="${esc(b.bot)} · ${esc(r.kind.replace('station:', ''))}${r.pr ? ' · #' + r.pr : ''}\n${esc(hm(r.t0))}–${esc(hm(r.t1))} · ${fmt(r.tokens)} tokens${r.noreply ? '\nfound no work' : ''}\nclick to replay"></b>`).join('')}</div></div>`).join('')
+        data-tip="${esc(t('canvas.lane.tip', { bot: b.bot, kind: kindLabel(r.kind) + (r.pr ? ' · #' + r.pr : ''), time: hm(r.t0) + '–' + hm(r.t1), tokens: fmt(r.tokens), noWork: r.noreply ? '\n' + t('canvas.noWork') : '' }))}"></b>`).join('')}</div></div>`).join('')
     const parts = 4
     const scale = Array.from({ length: parts + 1 }, (_, i) => `<span>${esc(C.hours > 24 ? dt(c.from + (span * i) / parts) : hm(c.from + (span * i) / parts))}</span>`).join('')
-    return `<div class="ticks">${ticks.join('')}</div>${rows}<div class="tscale"><span></span><div>${scale}</div></div><div class="scrub" id="scrub" data-tip="drag to travel in time"><div class="cursor" id="cur"></div></div>`
+    return `<div class="ticks">${ticks.join('')}</div>${rows}<div class="tscale"><span></span><div>${scale}</div></div><div class="scrub" id="scrub" data-tip="${t('canvas.scrub.tip')}"><div class="cursor" id="cur"></div></div>`
   }
   function workflowTable(c) {
     const e = c.edges.slice().sort((a, b) => b.n - a.n)
     if (!e.length) return ''
     const m = e[0].n
     const back = (a) => PIPE.indexOf(a.to) >= 0 && PIPE.indexOf(a.from) >= 0 && PIPE.indexOf(a.to) < PIPE.indexOf(a.from)
-    return panel('Observed workflow', 'var(--vio)', `<div class="tbl" style="--cols:minmax(70px,1fr) 24px minmax(70px,1fr) 64px 110px"><div class="h"><span>From</span><span></span><span>To</span><span class="num">Moves</span><span>Kind</span></div>
-      ${e.map((a) => `<div class="r" style="--w:${pct(a.n, m)}%"><span style="color:${STAGE[a.from]};font-family:var(--sans);font-weight:600">${a.from}</span><span class="s">→</span><span style="color:${STAGE[a.to]};font-family:var(--sans);font-weight:600">${a.to}</span><span class="num y">${a.n}</span><span>${a.to === 'Human' ? '<span class="tag warn" style="margin:0">needs a person</span>' : back(a) ? '<span class="tag warn" style="margin:0">sent back</span>' : '<span class="tag ok" style="margin:0">forward</span>'}</span></div>`).join('')}</div>`, 'stages and moves seen in the run log · the base for designing workflows')
+    return panel(t('canvas.workflow'), 'var(--vio)', `<div class="tbl" style="--cols:minmax(70px,1fr) 24px minmax(70px,1fr) 64px 110px"><div class="h"><span>${t('canvas.workflow.from')}</span><span></span><span>${t('canvas.workflow.to')}</span><span class="num">${t('canvas.workflow.moves')}</span><span>${t('canvas.workflow.kind')}</span></div>
+      ${e.map((a) => `<div class="r" style="--w:${pct(a.n, m)}%"><span style="color:${STAGE[a.from]};font-family:var(--sans);font-weight:600">${esc(stageLabel(a.from))}</span><span class="s">→</span><span style="color:${STAGE[a.to]};font-family:var(--sans);font-weight:600">${esc(stageLabel(a.to))}</span><span class="num y">${a.n}</span><span>${a.to === 'Human' ? `<span class="tag warn" style="margin:0">${t('canvas.workflow.human')}</span>` : back(a) ? `<span class="tag warn" style="margin:0">${t('canvas.workflow.back')}</span>` : `<span class="tag ok" style="margin:0">${t('canvas.workflow.forward')}</span>`}</span></div>`).join('')}</div>`, t('canvas.workflow.right'))
   }
 
   // Positions at time T: each task's last place, and each bot's run at T (or its latest one before T).
@@ -1415,29 +1993,30 @@
     for (const p of PIPE) {
       const x = colX(p), list = byPlace[p] || []
       const working = st.bots.filter((b) => b.run && b.run.place === p).length
-      g += `<g data-tip="${p}: ${list.length} task${list.length === 1 ? '' : 's'} here${working ? '\n' + working + ' bot run' + (working > 1 ? 's' : '') + ' working' : ''}"><rect x="${x}" y="${HY}" width="${CARDW}" height="${HH}" rx="10" fill="var(--pn)" stroke="${STAGE[p]}" stroke-opacity=".75"/>
+      const tip = t('canvas.stage.tip', { stage: stageLabel(p), n: list.length }) + (working ? t('canvas.stage.tip.working', { n: working }) : '')
+      g += `<g data-tip="${esc(tip)}"><rect x="${x}" y="${HY}" width="${CARDW}" height="${HH}" rx="10" fill="var(--pn)" stroke="${STAGE[p]}" stroke-opacity=".75"/>
         <rect x="${x}" y="${HY + 12}" width="3" height="${HH - 24}" rx="1.5" fill="${STAGE[p]}"/>
-        <text x="${x + 14}" y="${HY + 21}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:${STAGE[p]}">${p.toUpperCase()}</text>
+        <text x="${x + 14}" y="${HY + 21}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:${STAGE[p]}">${esc(LANG === 'zh' ? stageLabel(p) : p.toUpperCase())}</text>
         <text x="${x + 14}" y="${HY + 49}" font-size="22" font-weight="700" class="mono" style="fill:var(--yel)">${list.length}</text>
-        <text x="${x + CARDW - 12}" y="${HY + 49}" font-size="11" text-anchor="end" style="fill:${working ? 'var(--grn)' : 'var(--mu)'}">${working ? '● ' + working + ' working' : list.length ? 'waiting' : ''}</text></g>`
-      list.slice(0, MAXCHIP).forEach((t, i) => { g += chip(t, x, CHIP0 + i * CHIPH, T) })
-      if (list.length > MAXCHIP) g += `<text x="${x + 6}" y="${CHIP0 + MAXCHIP * CHIPH + 12}" font-size="11" style="fill:var(--mu)">+${list.length - MAXCHIP} more</text>`
+        <text x="${x + CARDW - 12}" y="${HY + 49}" font-size="11" text-anchor="end" style="fill:${working ? 'var(--grn)' : 'var(--mu)'}">${working ? esc(t('canvas.stage.working', { n: working })) : list.length ? esc(t('canvas.stage.waiting')) : ''}</text></g>`
+      list.slice(0, MAXCHIP).forEach((item, i) => { g += chip(item, x, CHIP0 + i * CHIPH, T) })
+      if (list.length > MAXCHIP) g += `<text x="${x + 6}" y="${CHIP0 + MAXCHIP * CHIPH + 12}" font-size="11" style="fill:var(--mu)">${esc(t('canvas.stage.more', { n: list.length - MAXCHIP }))}</text>`
     }
     // a person's gate
     const hl = byPlace.Human || []
     g += `<g><rect x="${HUMAN.x}" y="${HUMAN.y}" width="${CARDW}" height="44" rx="10" fill="var(--pn)" stroke="var(--red)" stroke-dasharray="4 3"/>
-      <text x="${HUMAN.x + 14}" y="${HUMAN.y + 27}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--red)">NEEDS A PERSON</text>
+      <text x="${HUMAN.x + 14}" y="${HUMAN.y + 27}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--red)">${esc(t('canvas.human'))}</text>
       <text x="${HUMAN.x + CARDW - 12}" y="${HUMAN.y + 29}" font-size="18" font-weight="700" text-anchor="end" class="mono" style="fill:var(--yel)">${hl.length}</text></g>`
-    hl.slice(0, 6).forEach((t, i) => { g += chip(t, HUMAN.x + (i % 2 ? CARDW + 12 : -CARDW - 12), HUMAN.y + Math.floor(i / 2) * CHIPH, T) })
+    hl.slice(0, 6).forEach((item, i) => { g += chip(item, HUMAN.x + (i % 2 ? CARDW + 12 : -CARDW - 12), HUMAN.y + Math.floor(i / 2) * CHIPH, T) })
     // side zone and bench
-    g += `<text x="${SIDEX}" y="${HY + 14}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">CHAT · OPS</text>
+    g += `<text x="${SIDEX}" y="${HY + 14}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">${esc(t('canvas.chatops'))}</text>
       <rect x="${SIDEX}" y="${HY + 22}" width="180" height="230" rx="10" fill="none" stroke="var(--line2)" stroke-dasharray="3 4"/>
-      <text x="${SIDEX + 12}" y="${HY + 44}" font-size="10.5" style="fill:var(--mu)">talking with you</text><text x="${SIDEX + 12}" y="${HY + 154}" font-size="10.5" style="fill:var(--mu)">scheduler, medic, others</text>`
-    g += `<line x1="${X0}" x2="${SIDEX + 180}" y1="${BENCHY - 30}" y2="${BENCHY - 30}" stroke="var(--line)"/><text x="${X0}" y="${BENCHY - 12}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">BENCH · NOT RUNNING</text>`
+      <text x="${SIDEX + 12}" y="${HY + 44}" font-size="10.5" style="fill:var(--mu)">${esc(t('canvas.talking'))}</text><text x="${SIDEX + 12}" y="${HY + 154}" font-size="10.5" style="fill:var(--mu)">${esc(t('canvas.others'))}</text>`
+    g += `<line x1="${X0}" x2="${SIDEX + 180}" y1="${BENCHY - 30}" y2="${BENCHY - 30}" stroke="var(--line)"/><text x="${X0}" y="${BENCHY - 12}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">${esc(t('canvas.bench'))}</text>`
     // bots
     const docks = {}
     const chipPos = {}
-    for (const p of PIPE) (byPlace[p] || []).slice(0, MAXCHIP).forEach((t, i) => { chipPos[t.ref] = [colX(p), CHIP0 + i * CHIPH] })
+    for (const p of PIPE) (byPlace[p] || []).slice(0, MAXCHIP).forEach((item, i) => { chipPos[item.ref] = [colX(p), CHIP0 + i * CHIPH] })
     let bench = 0
     for (const b of st.bots) {
       const col = botColor(b.bot)
@@ -1450,33 +2029,40 @@
         const live = c.live.includes(b.run.id) && C.T == null
         const target = b.run.pr && chipPos['pr#' + b.run.pr]
         if (target) g += `<path d="M${bx},${by + 13} C${bx - 50},${by + 70} ${target[0] - 50},${target[1] + 11} ${target[0]},${target[1] + 11}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="4 3" opacity=".9"><animate attributeName="stroke-dashoffset" from="14" to="0" dur="0.8s" repeatCount="indefinite"/></path>`
-        g += botDot(b.bot, bx, by, col, true, live, `${b.bot} · ${b.run.kind.replace('station:', '')}${b.run.pr ? ' · #' + b.run.pr : ''}\n${hm(b.run.t0)}–${hm(b.run.t1)} · ${fmt(b.run.tokens)} tokens\n${b.run.model}${b.run.noreply ? '\nfound no work' : ''}\nclick to replay`, b.run.id)
+        g += botDot(b.bot, bx, by, col, true, live,
+          t('canvas.run.tip', { bot: b.bot, kind: kindLabel(b.run.kind) + (b.run.pr ? ' · #' + b.run.pr : ''), time: hm(b.run.t0) + '–' + hm(b.run.t1), tokens: fmt(b.run.tokens), model: b.run.model + (b.run.noreply || !b.run.model ? '' : ''), noWork: b.run.noreply ? '\n' + t('canvas.noWork') : '' }).replace(/\n\n/g, '\n'), b.run.id)
       } else {
         const bx = X0 + 16 + bench * 150, by = BENCHY + 22
         bench++
-        g += botDot(b.bot, bx, by, col, false, false, `${b.bot}\n${b.prev ? 'last run ' + hm(b.prev.t0) + '–' + hm(b.prev.t1) + ' · ' + b.prev.kind.replace('station:', '') + '\nclick to replay' : 'no run before this time'}`, b.prev && b.prev.id)
-        g += `<text x="${bx + 22}" y="${by - 1}" font-size="11.5" font-weight="600">${esc(b.bot)}</text><text x="${bx + 22}" y="${by + 13}" font-size="10.5" class="mono" style="fill:var(--mu)">${b.prev ? esc(agoAt(b.prev.t1, T) + ' · ' + b.prev.kind.replace('station:', '')) : '–'}</text>`
+        const last = b.prev ? t('canvas.bench.last', { time: hm(b.prev.t0) + '–' + hm(b.prev.t1), kind: kindLabel(b.prev.kind) }) : t('canvas.bench.none')
+        g += botDot(b.bot, bx, by, col, false, false, t('canvas.bench.run.tip', { bot: b.bot, last }), b.prev && b.prev.id)
+        g += `<text x="${bx + 22}" y="${by - 1}" font-size="11.5" font-weight="600">${esc(b.bot)}</text><text x="${bx + 22}" y="${by + 13}" font-size="10.5" class="mono" style="fill:var(--mu)">${b.prev ? esc(agoAt(b.prev.t1, T) + ' · ' + kindLabel(b.prev.kind)) : '–'}</text>`
       }
     }
     world.innerHTML = `<defs><marker id="arr" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="var(--mu)"/></marker></defs>` + g
     applyView()
     const cur = document.getElementById('cur')
-    if (cur) { cur.style.left = pct(T - c.from, c.now - c.from) + '%'; cur.dataset.t = C.T == null ? 'now' : dt(T) }
+    if (cur) { cur.style.left = pct(T - c.from, c.now - c.from) + '%'; cur.dataset.t = C.T == null ? t('canvas.now') : dt(T) }
     const tt = document.getElementById('cvtime')
-    if (tt) tt.textContent = C.T == null ? `live · updated ${hm(c.now)}` : dt(T)
+    if (tt) tt.textContent = C.T == null ? t('canvas.liveTime', { time: hm(c.now) }) : dt(T)
   }
-  const agoAt = (t, T) => { const m = Math.max(0, Math.round((T - t) / 60000)); return m < 60 ? m + 'm ago' : m < 2880 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago' }
-  function chip(t, x, y, T) {
-    const col = STAGE[t.place]
-    const isPr = t.ref.startsWith('pr#')
-    const hist = t.t.events.slice(-6).map((e) => `${dt(e[0])}  ${e[3]} ${e[2]} → ${e[1]}`).join('\n')
-    const fresh = T - t.since < 20 * 60000
-    return `<g data-tip="${esc(t.ref)}${t.t.tokens ? ' · ' + fmt(t.t.tokens) + ' tokens in ' + t.t.runs + ' runs' : ''}\n${esc(hist)}">
+  const agoAt = (ms, T, bare) => {
+    const m = Math.max(0, Math.round((T - ms) / 60000))
+    const key = m < 60 ? (bare ? 'time.bareMin' : 'time.agoMin') : m < 2880 ? (bare ? 'time.bareHour' : 'time.agoHour') : (bare ? 'time.bareDay' : 'time.agoDay')
+    return t(key, { n: m < 60 ? m : m < 2880 ? Math.round(m / 60) : Math.round(m / 1440) })
+  }
+  function chip(item, x, y, T) {
+    const col = STAGE[item.place]
+    const isPr = item.ref.startsWith('pr#')
+    const hist = item.t.events.slice(-6).map((e) => `${dt(e[0])}  ${e[3]} ${e[2]} → ${stageLabel(e[1])}`).join('\n')
+    const fresh = T - item.since < 20 * 60000
+    const tip = t('canvas.chip.tip', { ref: item.ref, tokens: item.t.tokens ? t('canvas.chip.tokens', { tokens: fmt(item.t.tokens), runs: item.t.runs }) : '', hist })
+    return `<g data-tip="${esc(tip)}">
       <rect x="${x}" y="${y}" width="${CARDW}" height="${CHIPH - 5}" rx="6" fill="var(--pn2)" stroke="${fresh ? col : 'var(--line)'}" stroke-width="${fresh ? 1.4 : 1}"/>
       <rect x="${x}" y="${y}" width="3" height="${CHIPH - 5}" rx="1.5" fill="${col}"/>
-      <text x="${x + 10}" y="${y + 15}" font-size="11.5" class="mono" font-weight="600" style="fill:${isPr ? 'var(--tx)' : 'var(--tx2)'}">${esc(isPr ? 'PR ' + t.ref.slice(2) : 'issue ' + t.ref.slice(5))}</text>
-      ${t.t.tokens ? `<text x="${x + 96}" y="${y + 15}" font-size="10.5" class="mono" style="fill:var(--yel)">${fmt(t.t.tokens)}</text>` : ''}
-      <text x="${x + CARDW - 8}" y="${y + 15}" font-size="10.5" text-anchor="end" class="mono" style="fill:var(--mu)">${esc(agoAt(t.since, T).replace(' ago', ''))}</text></g>`
+      <text x="${x + 10}" y="${y + 15}" font-size="11.5" class="mono" font-weight="600" style="fill:${isPr ? 'var(--tx)' : 'var(--tx2)'}">${esc(isPr ? t('canvas.chip.pr', { n: item.ref.slice(2) }) : t('canvas.chip.issue', { n: item.ref.slice(5) }))}</text>
+      ${item.t.tokens ? `<text x="${x + 96}" y="${y + 15}" font-size="10.5" class="mono" style="fill:var(--yel)">${fmt(item.t.tokens)}</text>` : ''}
+      <text x="${x + CARDW - 8}" y="${y + 15}" font-size="10.5" text-anchor="end" class="mono" style="fill:var(--mu)">${esc(agoAt(item.since, T, true))}</text></g>`
   }
   function botDot(name, x, y, col, active, live, tip, id) {
     return `<g data-tip="${esc(tip)}" ${id ? `data-act="session" data-id="${esc(id)}" style="cursor:pointer"` : ''} opacity="${active ? 1 : 0.6}">
@@ -1529,11 +2115,11 @@
     C.opening = true
     render()
     try {
-      const r = await call('factory.open', { project: C.data ? C.data.project : '', bot: bot || '' }, 30000)
+      const r = await call('factory.open', { project: C.data ? C.data.project : '', bot: bot || '', locale: LOCALE }, 30000)
       C.opening = false
       if (!r.opened) cvToast(r.detail)
       else if (r.detail) cvToast(r.detail)
-      else if (bot && !r.focused) cvToast('Bot Factory is open, but this project has no factory folder to show ' + bot + ' in.')
+      else if (bot && !r.focused) cvToast(t('canvas.focusFail', { bot }))
       else render()
     } catch (e) {
       C.opening = false
@@ -1656,7 +2242,7 @@
     cstop()
     if (f > 0.995) { setLive(true) } else { if (C.live) setLive(false); C.T = c.from + f * (c.now - c.from) }
     const lv = app.querySelector('.live')
-    if (lv) { lv.classList.toggle('on', C.live); lv.lastChild.textContent = C.live ? 'Live' : 'Replay' }
+    if (lv) { lv.classList.toggle('on', C.live); lv.lastChild.textContent = C.live ? t('canvas.live') : t('canvas.replay') }
     paintCanvas()
   }
   app.addEventListener('wheel', (e) => {
@@ -1705,7 +2291,14 @@
   let lastW = window.innerWidth
   window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; C.fitted = false; frame() } })
 
-  if (window.orca && window.orca.on) window.orca.on('theme', () => render())
+  if (window.orca && window.orca.on) {
+    window.orca.on('theme', () => {
+      const langChanged = syncLocale()
+      render()
+      // The worker localizes saving ideas for the locale sent in metrics.get; fetch again in the new language.
+      if (langChanged) load(false, true)
+    })
+  }
   render()
   load(false)
 })()
