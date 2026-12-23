@@ -18,7 +18,8 @@ orca plugin install ngoclinh93qt/orca-bot-metrics --approve <fingerprint>
 orca plugin open ngoclinh93qt.bot-metrics --panel bot-metrics
 ```
 
-Needs Orca 1.4.248 or newer and bots that run Claude Code, Codex or omp. The full guide, with the
+Needs Orca 1.4.248 or newer and bots that run Claude Code, Codex or omp. The panel follows Orca's language:
+English or Simplified Chinese, and English for any other. The full guide, with the
 Canvas set-up, updates and troubleshooting, is in [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Made for Orca Bot Factory

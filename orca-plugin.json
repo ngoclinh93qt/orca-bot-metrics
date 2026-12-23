@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "bot-metrics",
   "name": "Bot Metrics: Token Usage and Cost",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Token usage and cost dashboard for your AI agents and bots: see where Claude Code, Codex and omp tokens go per bot, station, PR and run, which runs found no work, and replay any run call by call. Reads transcripts on this machine and sends nothing anywhere.",
   "license": "MIT",
   "repository": "https://github.com/ngoclinh93qt/orca-bot-metrics",
